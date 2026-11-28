@@ -16,6 +16,6 @@ jobs:
       - run: node scripts/copy-web.mjs && npx cap sync ios
       - name: Compila per il simulatore (senza firma)
         run: |
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -20
+            CODE_SIGNING_ALLOWED=NO build | tail -25; exit ${PIPESTATUS[0]}

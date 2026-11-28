@@ -114,7 +114,7 @@ create table public.messages (
 create table public.requests (
   id          uuid primary key default gen_random_uuid(),
   family_id   uuid not null references public.families(id) on delete cascade,
-  type        text not null check (type in ('spesa','farmacia','passaggio','compagnia','casa','pulizie','auto','sos')),
+  type        text not null check (type in ('spesa','farmacia','passaggio','compagnia','casa','pulizie','auto','trainer','sos')),
   note        text,
   created_at  timestamptz not null default now(),
   status      text not null default 'aperta' check (status in ('aperta','fatta')),

@@ -1,0 +1,20 @@
+{
+  "name": "prontononni-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "App ProntoNonni per iPhone e Android (Capacitor). Il contenuto web viene da ../public/app.",
+  "scripts": {
+    "web": "node scripts/copy-web.mjs",
+    "sync": "npm run web && npx cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0",
+    "@capacitor/local-notifications": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "@supabase/supabase-js": "^2.45.4"
+  }
+}

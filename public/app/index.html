@@ -185,6 +185,26 @@ async function loadFamily() {
   ]);
   Object.assign(S, { fam: fam.data, meds: meds.data || [], logs: logs.data || [], contacts: contacts.data || [], appts: appts.data || [], devices: devices.data || [], checks: checks.data || [], msgs: (msgs.data || []).reverse(), reqs: reqs.data || [], members: members.data || [], invites: invites.data || [], mail: mail.data || [] });
   await signMedia();
+  syncMedNotifs();
+}
+/* promemoria medicine come notifiche del telefono (solo nell'app iPhone/Android, sul telefono dei nonni) */
+let medSig = '';
+async function syncMedNotifs() {
+  const LN = NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+  if (!LN || !S.mem || S.mem.role !== 'nonno') return;
+  const sig = JSON.stringify(S.meds.map(m => [m.id, m.at_time, m.name, m.dose]));
+  if (sig === medSig) return; medSig = sig;
+  try {
+    const perm = await LN.checkPermissions();
+    if (perm.display !== 'granted' && (await LN.requestPermissions()).display !== 'granted') return;
+    const pending = await LN.getPending();
+    if (pending.notifications.length) await LN.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
+    await LN.schedule({ notifications: S.meds.slice(0, 60).map((m, i) => {
+      const [h, mi] = String(m.at_time).split(':').map(Number);
+      return { id: 1000 + i, title: 'È ora della medicina', body: m.name + (m.dose ? ' · ' + m.dose : '') + '. Apri ProntoNonni e tocca "Ho preso la medicina".',
+        schedule: { on: { hour: h, minute: mi }, allowWhileIdle: true } };
+    }) });
+  } catch (e) { console.warn('notifiche', e); }
 }
 async function loadOperator() {
   const { data } = await sb.from('requests').select('*, families(nonno_name, address, zone)').not('svc', 'is', null).order('created_at', { ascending: false }).limit(100);
@@ -232,7 +252,10 @@ function reqStatus(r) {
 const active = () => S.fam && ((S.fam.paid_until && S.fam.paid_until >= dkey(new Date())) || S.fam.trial_ends >= dkey(new Date()));
 const causale = f => 'ProntoNonni ' + f.nonno_name + ' ' + String(f.id).slice(0, 6).toUpperCase();
 const daysLeft = d => Math.round((new Date(d + 'T12:00') - new Date(dkey(new Date()) + 'T12:00')) / 864e5);
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const delBtn = () => !C.accountDelete ? '' : '<p><button class="btn" data-delacc="1" type="button" style="border-color:var(--sos);color:var(--sos)">Elimina il mio account</button></p>';
 function payBox() {
+  if (NATIVE) return '<p class="small">Per il rinnovo dell\'abbonamento contatta DEXIA Service.</p>';
   const f = S.fam, st = S.settings || {};
   return `<div class="now blue" style="gap:6px"><div class="m">Rinnovo: ${esc(String(st.price || 20))} € all'anno</div>
   <div>Paga con bonifico a <b>${esc(st.holder || 'D.E.X.I.A. SRL')}</b></div>
@@ -256,7 +279,7 @@ function viewOnboard() {
   <form data-form="newfam" class="add" style="grid-template-columns:1fr"><label>Come chiamate i nonni?<input name="nonno" required placeholder="Es. Nonna Lucia"></label><label>Il tuo nome<input name="me" required placeholder="Es. Diego"></label><button class="btn fill" type="submit">Crea e inizia la prova di 30 giorni</button></form>
   <h2>Ho un codice d'invito</h2>
   <form data-form="join" class="add" style="grid-template-columns:1fr"><label>Codice<input name="code" required autocomplete="off" style="text-transform:uppercase"></label><label>Il tuo nome<input name="me" required></label><button class="btn fill" type="submit">Entra nella famiglia</button></form>
-  <p><button class="btn" data-logout="1" type="button">Esci</button></p></div>`;
+  <p><button class="btn" data-logout="1" type="button">Esci</button></p>${delBtn()}</div>`;
 }
 
 /* ---------- assistente e posta ---------- */
@@ -357,7 +380,8 @@ function viewNonni() {
   <div class="grid">${NEEDS.map(n => `<button class="need" data-need="${n[0]}" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${n[2]}</svg>${n[1]}</button>`).join('')}</div>
   ${myReqs.length ? `<h2>Le tue richieste</h2><ul class="list">${myReqs.map(r => `<li class="med ${r.status === 'fatta' ? 'done' : ''}" style="grid-template-columns:1fr"><span><b>${esc(needName(r.type))}</b><br><span class="tag ${r.status === 'fatta' ? 'ok' : ''}">${esc(reqStatus(r))}</span></span></li>`).join('')}</ul>` : ''}
   <h2>Prossimi appuntamenti</h2>${S.appts.slice(0, 3).map(a => apptRow(a)).join('') || '<p class="small">Nessun appuntamento in programma.</p>'}
-  <p class="small" style="margin-top:30px">In caso di emergenza chiama sempre il 112.</p>`;
+  <p class="small" style="margin-top:30px">In caso di emergenza chiama sempre il 112.</p>
+  ${S.mem && S.mem.role === 'nonno' ? delBtn() : ''}`;
 }
 function apptRow(a, fam) {
   const d = new Date(a.day + 'T12:00'), r = relDay(a.day);
@@ -417,11 +441,11 @@ function viewFamiglia() {
   <div style="margin-top:30px"></div>${lgSection('Domande su alimentazione, integratori e movimento per ' + esc(S.fam.nonno_name) + ' o per voi.')}
   <h2>Abbonamento</h2>
   <p>${f.paid_until && f.paid_until >= dkey(new Date()) ? `Abbonamento attivo fino al <b>${esc(f.paid_until)}</b>.` : f.trial_ends >= dkey(new Date()) ? `Prova gratuita fino al <b>${esc(f.trial_ends)}</b> (ancora ${daysLeft(f.trial_ends)} giorni).` : '<b>Prova terminata.</b>'}</p>
-  ${!(f.paid_until && f.paid_until >= dkey(new Date())) && daysLeft(f.trial_ends) <= 10 || (f.paid_until && daysLeft(f.paid_until) <= 30) ? payBox() : '<p class="small">Dieci giorni prima della scadenza qui compaiono i dati per il bonifico.</p>'}
+  ${!(f.paid_until && f.paid_until >= dkey(new Date())) && daysLeft(f.trial_ends) <= 10 || (f.paid_until && daysLeft(f.paid_until) <= 30) ? payBox() : NATIVE ? '' : '<p class="small">Dieci giorni prima della scadenza qui compaiono i dati per il bonifico.</p>'}
   <p><a class="btn" style="background:#1f8f4e;border-color:#1f8f4e;color:#fff" href="https://wa.me/3906485250" target="_blank" rel="noopener">Scrivici su WhatsApp: 06 485250</a></p>
   <p><a class="btn" href="https://www.facebook.com/share/1CNVRVMiFZ/" target="_blank" rel="noopener">Seguici su Facebook</a></p>
   <p><a class="btn" href="https://t.me/prontononni" target="_blank" rel="noopener">Canale Telegram</a></p>
-  <p><button class="btn" data-logout="1" type="button">Esci</button></p>`;
+  <p><button class="btn" data-logout="1" type="button">Esci</button></p>${delBtn()}`;
 }
 
 /* ---------- vista DEXIA Service ---------- */
@@ -452,7 +476,7 @@ function render() {
   if (S.operator) tabs.push(['servizi', 'Servizi']);
   if (!tabs.some(t => t[0] === S.view)) S.view = tabs[0][0];
   tabsEl.innerHTML = tabs.length > 1 ? tabs.map(t => `<button type="button" data-view="${t[0]}"${t[0] === S.view ? ' aria-current="page"' : ''}>${t[1]}</button>`).join('') : '';
-  const banner = S.mem && !active() ? `<div class="banner">La prova gratuita è finita. Rinnova con un bonifico di 20 € all'anno${S.mem.role !== 'nonno' ? ': trovi i dati in Famiglia → Abbonamento.' : '. Chiedi a un familiare.'}</div>` : '';
+  const banner = S.mem && !active() ? NATIVE ? '<div class="banner">Il periodo di prova è finito.</div>' : `<div class="banner">La prova gratuita è finita. Rinnova con un bonifico di 20 € all'anno${S.mem.role !== 'nonno' ? ': trovi i dati in Famiglia → Abbonamento.' : '. Chiedi a un familiare.'}</div>` : '';
   app.innerHTML = banner + (S.view === 'servizi' ? viewServizi() : S.view === 'famiglia' ? viewFamiglia() : viewNonni());
   const c = document.getElementById('chat'); if (c) c.scrollTop = c.scrollHeight;
 }
@@ -484,6 +508,12 @@ app.addEventListener('click', async e => {
     else if (d.quick) addMsg(d.quick, 'nonno');
     else if (d.mic) micClick(d.mic);
     else if (d.paid) { ask('Pagamento ricevuto?', `<p style="margin:0">Confermi di aver ricevuto il bonifico di <b>${esc(d.name)}</b>? L'abbonamento si allunga di un anno.</p>`, 'Sì, segna pagato', async () => { const until = await run(sb.rpc('mark_paid', { p_family: d.paid })); await run(sb.from('messages').insert({ family_id: d.paid, author_id: S.user.id, author_name: 'DEXIA Service', kind: 'servizio', body: 'Grazie! Abbiamo ricevuto il pagamento: ProntoNonni è attivo fino al ' + until + '.' })); toast('Abbonamento attivo fino al ' + until + '.'); await refresh(); }); }
+    else if (d.delacc) ask('Eliminare l\'account?', '<p style="margin:0">Il tuo account viene cancellato per sempre. Se nella famiglia non resta nessun altro, si cancellano anche medicine, messaggi, foto e richieste. Non si può annullare.</p>', 'Sì, elimina per sempre', async () => {
+      const r = await callFn({ mode: 'elimina_account', conferma: 'ELIMINA' });
+      if (!r.ok) return toast(r.error || 'Non è stato possibile eliminare l\'account. Scrivi a info@dexiasrl.it.');
+      try { localStorage.clear(); } catch (e) {}
+      await sb.auth.signOut(); toast('Account eliminato.'); loadAll();
+    });
     else if (d.lgtoggle) { lgOpen = !lgOpen; render(); }
     else if (d.ai) askAI(d.ai, d.ch || 'ai');
     else if (d.aireset) { const ch = CH[d.aireset] ? d.aireset : 'ai'; chats[ch] = []; try { localStorage.removeItem(CH[ch].store); } catch (e) {} render(); }

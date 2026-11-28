@@ -37,6 +37,27 @@ Deno.serve(async (req) => {
     const { data: { user } } = await db.auth.getUser();
     if (!user) return json({ error: 'Accesso richiesto.' }, 401);
     const body = await req.json().catch(() => ({}));
+
+    /* ---------- eliminazione dell'account (richiesta dagli store) ---------- */
+    if (body.mode === 'elimina_account') {
+      if (body.conferma !== 'ELIMINA') return json({ error: 'Conferma mancante.' }, 400);
+      const { data: sole, error: e1 } = await admin.rpc('pn_account_cleanup', { p_uid: user.id });
+      if (e1) throw e1;
+      for (const f of (sole || []) as string[]) {
+        // foto e audio della famiglia che resta senza membri
+        for (let giro = 0; giro < 20; giro++) {
+          const { data: files } = await admin.storage.from('media').list(f, { limit: 100 });
+          if (!files || !files.length) break;
+          await admin.storage.from('media').remove(files.map((x: any) => f + '/' + x.name));
+          if (files.length < 100) break;
+        }
+        await admin.from('families').delete().eq('id', f);
+      }
+      const { error: e2 } = await admin.auth.admin.deleteUser(user.id);
+      if (e2) throw e2;
+      return json({ ok: true });
+    }
+
     const fid = String(body.family_id || '');
     const { data: mem } = await db.from('family_members').select('role').eq('family_id', fid).eq('user_id', user.id).maybeSingle();
     if (!mem) return json({ error: 'Non fai parte di questa famiglia.' }, 403);

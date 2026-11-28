@@ -1,0 +1,11 @@
+{
+  "appId": "it.prontononni.app",
+  "appName": "ProntoNonni",
+  "webDir": "www",
+  "backgroundColor": "#ffcf33",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "always" },
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_icon", "iconColor": "#ffcf33" }
+  }
+}

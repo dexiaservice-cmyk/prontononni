@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ProntoNonni</string>
+    <string name="title_activity_main">ProntoNonni</string>
+    <string name="package_name">it.prontononni.app</string>
+    <string name="custom_url_scheme">it.prontononni.app</string>
+</resources>

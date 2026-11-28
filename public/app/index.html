@@ -203,7 +203,7 @@ function subscribe() {
   if (S.operator) chan.on('postgres_changes', { event: '*', schema: 'public', table: 'requests' }, again);
   chan.subscribe();
 }
-const busy = () => aiBusy || modal.classList.contains('on') || (document.activeElement && app.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) || dictOn;
+const busy = () => aiBusyAny() || modal.classList.contains('on') || (document.activeElement && app.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) || dictOn;
 
 /* ---------- calcoli ---------- */
 const takenToday = id => S.logs.find(l => l.med_id === id && l.day === dkey(new Date()));
@@ -256,30 +256,40 @@ function viewOnboard() {
 }
 
 /* ---------- assistente e posta ---------- */
-let ai = []; try { ai = JSON.parse(localStorage.getItem('pn-ai')) || []; } catch (e) {}
-let aiBusy = false, mailBusy = false;
-const AI_QUICK = ['Che medicine devo prendere oggi?', 'Quando è la prossima visita?', 'Raccontami una storia', 'Facciamo un gioco di parole'];
-function aiBox() {
-  return `<div class="chat" id="aiChat">${ai.length ? ai.map((m, i) => `<div class="bub ${m.role === 'user' ? 'me' : ''}"${i === ai.length - 1 && aiBusy ? ' id="aiLive"' : ''}><small>${m.role === 'user' ? esc(short()) : 'Assistente'}</small>${esc(m.content || 'Sto pensando…')}</div>`).join('') : '<p class="small" style="margin:0">Fammi una domanda, a voce o scrivendo. Sono un assistente, non una persona.</p>'}</div>
-  ${SR ? `<button class="big mic${dictOn && dictKey === 'ai' ? ' on' : ''}" data-mic="ai" type="button" style="margin-top:12px"${aiBusy ? ' disabled' : ''}>${IMIC}<span>Tocca e parla</span></button>` : ''}
-  <div class="quick">${AI_QUICK.map(q => `<button data-ai="${esc(q)}" type="button"${aiBusy ? ' disabled' : ''}>${esc(q)}</button>`).join('')}</div>
-  <form class="send" data-form="ai"><input name="text" aria-label="Scrivi all'assistente" placeholder="Scrivi all'assistente" autocomplete="off"><button type="submit"${aiBusy ? ' disabled' : ''}>Chiedi</button></form>
-  ${ai.length && !aiBusy ? '<p><button class="btn" data-aireset="1" type="button">Ricomincia da capo</button></p>' : ''}`;
+const CH = {
+  ai: { store: 'pn-ai', mode: null, quick: ['Che medicine devo prendere oggi?', 'Quando è la prossima visita?', 'Raccontami una storia', 'Facciamo un gioco di parole'],
+        intro: 'Fammi una domanda, a voce o scrivendo. Sono un assistente, non una persona.', ph: "Scrivi all'assistente", who: 'Assistente' },
+  lg: { store: 'pn-lg', mode: 'longevita', quick: ['Cosa mangiare per vivere a lungo e bene?', 'Mi servono integratori?', 'Che sport posso fare alla mia età?', 'Come evitare le cadute?', 'Quanta acqua devo bere?'],
+        intro: "Chiedi tutto su alimentazione, integratori e movimento per vivere a lungo e in salute. Sono informazioni generali: per la tua salute decide sempre il medico.", ph: 'Chiedi sulla longevità', who: 'Longevità' },
+};
+const chats = {}, chBusy = {};
+for (const k in CH) { chBusy[k] = false; try { chats[k] = JSON.parse(localStorage.getItem(CH[k].store)) || []; } catch (e) { chats[k] = []; } }
+let mailBusy = false;
+const aiBusyAny = () => Object.values(chBusy).some(Boolean);
+function aiBox(ch = 'ai') {
+  const c = CH[ch], list = chats[ch], b = chBusy[ch];
+  return `<div class="chat" id="chat-${ch}">${list.length ? list.map(m => `<div class="bub ${m.role === 'user' ? 'me' : ''}"><small>${m.role === 'user' ? esc(short()) : c.who}</small>${esc(m.content || 'Sto pensando…')}</div>`).join('') : `<p class="small" style="margin:0">${esc(c.intro)}</p>`}</div>
+  ${SR ? `<button class="big mic${dictOn && dictKey === ch ? ' on' : ''}" data-mic="${ch}" type="button" style="margin-top:12px"${b ? ' disabled' : ''}>${IMIC}<span>Tocca e parla</span></button>` : ''}
+  <div class="quick">${c.quick.map(q => `<button data-ai="${esc(q)}" data-ch="${ch}" type="button"${b ? ' disabled' : ''}>${esc(q)}</button>`).join('')}</div>
+  <form class="send" data-form="${ch}"><input name="text" aria-label="${esc(c.ph)}" placeholder="${esc(c.ph)}" autocomplete="off"><button type="submit"${b ? ' disabled' : ''}>Chiedi</button></form>
+  ${list.length && !b ? `<p><button class="btn" data-aireset="${ch}" type="button">Ricomincia da capo</button></p>` : ''}`;
 }
-async function askAI(text) {
-  if (aiBusy || !text) return;
-  ai.push({ role: 'user', content: text.slice(0, 1000) }); ai.push({ role: 'assistant', content: '' }); aiBusy = true; render(); scrollAI();
-  const r = await callFn({ family_id: fid(), messages: ai.slice(0, -1).slice(-12) });
-  ai[ai.length - 1].content = r.text || r.error || 'Non sono riuscito a rispondere. Riprova tra poco.';
-  aiBusy = false; try { localStorage.setItem('pn-ai', JSON.stringify(ai.slice(-40))); } catch (e) {}
-  render(); scrollAI(); refresh();
+async function askAI(text, ch = 'ai') {
+  if (chBusy[ch] || !text) return;
+  const list = chats[ch];
+  list.push({ role: 'user', content: text.slice(0, 1000) }); list.push({ role: 'assistant', content: '' }); chBusy[ch] = true; render(); scrollAI(ch);
+  const body = { family_id: fid(), messages: list.slice(0, -1).slice(-12) }; if (CH[ch].mode) body.mode = CH[ch].mode;
+  const r = await callFn(body);
+  list[list.length - 1].content = r.text || r.error || 'Non sono riuscito a rispondere. Riprova tra poco.';
+  chBusy[ch] = false; try { localStorage.setItem(CH[ch].store, JSON.stringify(list.slice(-40))); } catch (e) {}
+  render(); scrollAI(ch); refresh();
 }
 async function callFn(body) {
   const { data, error } = await sb.functions.invoke('assistente', { body });
   if (!error) return data || {};
   try { return await error.context.json(); } catch (e) { return {}; }
 }
-function scrollAI() { const c = document.getElementById('aiChat'); if (c) c.scrollTop = c.scrollHeight; }
+function scrollAI(ch = 'ai') { const c = document.getElementById('chat-' + ch); if (c) c.scrollTop = c.scrollHeight; }
 const MAILTAG = { truffa: ['late', 'Attenzione: possibile truffa'], importante: ['', 'Importante'], normale: ['ok', 'Niente di urgente'] };
 function mailItem(m, big) {
   const t = MAILTAG[m.kind] || MAILTAG.normale;
@@ -332,6 +342,7 @@ function viewNonni() {
   <div class="quick">${QUICK.map(q => `<button data-quick="${esc(q)}" type="button">${esc(q)}</button>`).join('')}</div>
   ${sendForm('msg-n', 'Scrivi un messaggio')}
   <h2>Parla con l'assistente</h2>${aiBox()}
+  <h2>Longevità</h2><p class="sub">Alimentazione, integratori e movimento per vivere a lungo e bene.</p>${aiBox('lg')}
   ${S.fam.mail_consent && S.mail.length ? `<h2>La tua posta</h2><ul class="list">${S.mail.slice(0, 3).map(m => mailItem(m, true)).join('')}</ul>` : ''}
   <h2>Ho bisogno di…</h2>
   <div class="grid">${NEEDS.map(n => `<button class="need" data-need="${n[0]}" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${n[2]}</svg>${n[1]}</button>`).join('')}</div>
@@ -394,6 +405,7 @@ function viewFamiglia() {
   <form class="add" data-form="settings"><label class="w">Nome dei nonni nell'app<input name="nonno" required value="${esc(f.nonno_name)}"></label><label class="w">Indirizzo (per DEXIA Service)<input name="address" value="${esc(f.address || '')}"></label>
   <p class="w small" style="margin:0">Richieste che vanno subito a DEXIA Service:</p>${NEEDS.map(n => `<label class="chk"><input type="checkbox" name="svc_${n[0]}"${(f.auto_service || []).includes(n[0]) ? ' checked' : ''}> ${n[1]}</label>`).join('')}
   <button class="btn fill w" type="submit">Salva</button></form>
+  <h2>Longevità</h2><p class="sub">Domande su alimentazione, integratori e movimento per ${esc(S.fam.nonno_name)} o per voi.</p>${aiBox('lg')}
   <h2>Abbonamento</h2>
   <p>${f.paid_until && f.paid_until >= dkey(new Date()) ? `Abbonamento attivo fino al <b>${esc(f.paid_until)}</b>.` : f.trial_ends >= dkey(new Date()) ? `Prova gratuita fino al <b>${esc(f.trial_ends)}</b> (ancora ${daysLeft(f.trial_ends)} giorni).` : '<b>Prova terminata.</b>'}</p>
   ${!(f.paid_until && f.paid_until >= dkey(new Date())) && daysLeft(f.trial_ends) <= 10 || (f.paid_until && daysLeft(f.paid_until) <= 30) ? payBox() : '<p class="small">Dieci giorni prima della scadenza qui compaiono i dati per il bonifico.</p>'}
@@ -463,8 +475,8 @@ app.addEventListener('click', async e => {
     else if (d.quick) addMsg(d.quick, 'nonno');
     else if (d.mic) micClick(d.mic);
     else if (d.paid) { ask('Pagamento ricevuto?', `<p style="margin:0">Confermi di aver ricevuto il bonifico di <b>${esc(d.name)}</b>? L'abbonamento si allunga di un anno.</p>`, 'Sì, segna pagato', async () => { const until = await run(sb.rpc('mark_paid', { p_family: d.paid })); await run(sb.from('messages').insert({ family_id: d.paid, author_id: S.user.id, author_name: 'DEXIA Service', kind: 'servizio', body: 'Grazie! Abbiamo ricevuto il pagamento: ProntoNonni è attivo fino al ' + until + '.' })); toast('Abbonamento attivo fino al ' + until + '.'); await refresh(); }); }
-    else if (d.ai) askAI(d.ai);
-    else if (d.aireset) { ai = []; try { localStorage.removeItem('pn-ai'); } catch (e) {} render(); }
+    else if (d.ai) askAI(d.ai, d.ch || 'ai');
+    else if (d.aireset) { const ch = CH[d.aireset] ? d.aireset : 'ai'; chats[ch] = []; try { localStorage.removeItem(CH[ch].store); } catch (e) {} render(); }
     else if (d.mailoff) { await run(sb.from('families').update({ mail_consent: false }).eq('id', fid()), 'Posta scollegata.'); await refresh(); }
     else if (d.need) { const sv = (S.fam.auto_service || []).includes(d.need); ask(needName(d.need) + '?', `<p style="font-size:20px;margin:0">${sv ? 'Mando la richiesta al centro servizi DEXIA Service e avviso la famiglia.' : 'Mando la richiesta alla famiglia.'} Qualcuno ti chiamerà.</p>`, 'Sì, invia', async () => { await run(sb.from('requests').insert({ family_id: fid(), type: d.need, svc: sv ? 'richiesta' : null }), 'Richiesta inviata.'); await refresh(); }); }
     else if (b.id === 'sosBtn') { const sos = S.contacts.filter(c => c.sos); ask('Emergenza', `<div class="list"><a class="big sos" href="tel:112">Chiama il 112</a>${sos.map(c => `<a class="big" style="background:var(--sky)" href="${esc(telHref(c.phone))}">Chiama ${esc(c.name)}</a>`).join('')}</div>`, 'Avvisa anche la famiglia', async () => { await run(sb.from('requests').insert({ family_id: fid(), type: 'sos' })); await addMsg('Ho premuto il tasto Emergenza', 'nonno'); toast('Ho avvisato la famiglia.'); }); }
@@ -487,7 +499,7 @@ app.addEventListener('submit', async e => {
     else if (k === 'newfam') { await run(sb.rpc('create_family', { p_nonno_name: v.nonno.trim(), p_my_name: v.me.trim() }), 'Famiglia creata: 30 giorni di prova gratuita.'); S.viewSet = false; S.view = 'famiglia'; await loadAll(); }
     else if (k === 'join') { await run(sb.rpc('join_family', { p_code: v.code, p_my_name: v.me.trim() }), 'Sei entrato nella famiglia.'); S.viewSet = false; await loadAll(); }
     else if (k === 'iban') { await run(sb.from('app_settings').update({ holder: v.holder.trim(), iban: v.iban.replace(/\s+/g, ' ').trim().toUpperCase() }).eq('id', 1), 'Dati del bonifico salvati.'); const st = await sb.from('app_settings').select('*').maybeSingle(); S.settings = st.data || {}; render(); }
-    else if (k === 'ai') { if (v.text.trim()) askAI(v.text.trim()); }
+    else if (CH[k]) { if (v.text.trim()) askAI(v.text.trim(), k); }
     else if (k === 'mail') { await run(sb.from('families').update({ mail_address: v.addr.trim(), mail_consent: !!v.consent }).eq('id', fid()), 'Controllo della posta attivato.'); await refresh(); }
     else if (k === 'mailcheck') { mailBusy = true; render(); const data = await callFn({ family_id: fid(), mode: 'posta', text: v.text }); mailBusy = false; toast(data.item ? (data.item.kind === 'truffa' ? 'Possibile truffa: avvisati nonni e famiglia.' : 'Email controllata.') : data.error || 'Controllo non riuscito, riprova.'); await refresh(); }
     else if (k === 'msg-n' || k === 'msg-f') { if (v.text.trim()) await addMsg(v.text.trim().slice(0, 2000), k === 'msg-n' ? 'nonno' : 'famiglia'); }
@@ -505,7 +517,7 @@ document.getElementById('tabs').addEventListener('click', e => { const b = e.tar
 /* ---------- microfono (dettatura del browser) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, dictOn = false, dictKey = null, dictBase = '';
-function micInput() { return document.querySelector(`[data-form="${dictKey}"] input[name=text]`) || (dictKey === 'ai' ? document.querySelector('[data-form="ai"] input[name=text]') : null); }
+function micInput() { return document.querySelector(`[data-form="${dictKey}"] input[name=text]`) || null; }
 function stopMic() { try { rec && rec.stop(); } catch (e) {} }
 function micClick(key) {
   if (!SR) return toast('Usa il microfono della tastiera del telefono.');
@@ -513,7 +525,7 @@ function micClick(key) {
   dictKey = key; const i = micInput(); dictBase = i ? i.value : '';
   rec = new SR(); rec.lang = 'it-IT'; rec.interimResults = true; rec.continuous = true;
   rec.onresult = ev => { let fin = '', tmp = ''; for (const r of ev.results) (r.isFinal ? (fin += r[0].transcript) : (tmp += r[0].transcript)); const el = micInput(); if (el) el.value = (dictBase + ' ' + fin + ' ' + tmp).replace(/\s+/g, ' ').trim(); };
-  rec.onend = () => { if (dictKey === 'ai') { const el = micInput(); const t = el ? el.value.trim() : ''; if (t) { el.value = ''; setTimeout(() => askAI(t), 0); } } dictOn = false; document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on')); };
+  rec.onend = () => { if (CH[dictKey]) { const ch = dictKey, el = micInput(); const t = el ? el.value.trim() : ''; if (t) { el.value = ''; setTimeout(() => askAI(t, ch), 0); } } dictOn = false; document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on')); };
   rec.onerror = () => toast('Il microfono non è disponibile.');
   try { rec.start(); dictOn = true; document.querySelectorAll(`[data-mic="${key}"]`).forEach(x => x.classList.add('on')); } catch (e) { toast('Il microfono non è disponibile.'); }
 }

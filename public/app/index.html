@@ -151,7 +151,7 @@ if (!C.url || !C.anonKey || !window.supabase) {
 const sb = window.supabase.createClient(C.url, C.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
 
 /* ---------- stato ---------- */
-const S = { user: null, mem: null, operator: null, fam: null, meds: [], logs: [], contacts: [], appts: [], devices: [], checks: [], msgs: [], reqs: [], members: [], invites: [], mail: [], opReqs: [], opFams: [], settings: {}, view: 'nonni', mediaUrls: {}, newCode: null };
+const S = { user: null, mem: null, operator: null, fam: null, meds: [], logs: [], contacts: [], appts: [], devices: [], checks: [], msgs: [], reqs: [], members: [], invites: [], mail: [], opReqs: [], opFams: [], opLeads: [], settings: {}, view: 'nonni', mediaUrls: {}, newCode: null };
 async function run(p, okMsg) { const { data, error } = await p; if (error) { toast('Qualcosa non va: ' + error.message); throw error; } if (okMsg) toast(okMsg); return data; }
 
 /* ---------- caricamento dati ---------- */
@@ -211,6 +211,8 @@ async function loadOperator() {
   S.opReqs = data || [];
   const fams = await sb.from('families').select('id, nonno_name, trial_ends, paid_until, created_at').order('created_at', { ascending: false }).limit(200);
   S.opFams = Array.isArray(fams.data) ? fams.data : [];
+  const ld = await sb.from('leads').select('*').order('created_at', { ascending: false }).limit(100);
+  S.opLeads = Array.isArray(ld.data) ? ld.data : [];
 }
 async function signMedia() {
   const need = S.msgs.filter(m => m.media_path && !S.mediaUrls[m.media_path]).map(m => m.media_path);
@@ -458,6 +460,9 @@ function viewServizi() {
     ${r.status === 'fatta' ? '<span class="tag ok">Completata</span>' : r.svc === 'richiesta'
       ? `<form class="send" data-form="svctake" data-id="${esc(r.id)}" data-fam="${esc(r.family_id)}" style="margin:0"><input name="eta" type="time" required aria-label="Ora di arrivo" value="${fromMin(Math.min(1439, new Date().getHours() * 60 + new Date().getMinutes() + 60))}" style="flex:0 1 130px"><button type="submit">Prendo in carico</button></form>`
       : `<button class="btn fill" data-svcdone="${esc(r.id)}" data-fam="${esc(r.family_id)}" data-type="${esc(r.type)}" type="button">Completata</button>`}</div>`).join('') || '<p class="small">Nessuna richiesta.</p>'}
+  <h2>Iscrizioni dal sito</h2>
+  ${S.opLeads.map(l => `<div class="row"><div class="grow"><b>${esc(l.nome)}</b> · <a href="mailto:${esc(l.email)}">${esc(l.email)}</a>${l.telefono ? ` · <a href="tel:${esc(l.telefono)}">${esc(l.telefono)}</a>` : ''}<br><span class="small">${esc(l.chi || '')} · servizi a casa: ${esc(l.servizi || '')} · ${esc(new Date(l.created_at).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }))}</span></div>
+    <button class="btn${l.contattato ? '' : ' fill'}" data-lead="${esc(l.id)}" data-leaddone="${l.contattato ? 1 : 0}" type="button">${l.contattato ? 'Contattato ✓' : 'Segna contattato'}</button></div>`).join('') || '<p class="small">Nessuna iscrizione per ora.</p>'}
   <h2>Abbonamenti</h2>
   ${S.opFams.map(f => { const paid = f.paid_until && f.paid_until >= dkey(new Date()); const trial = f.trial_ends >= dkey(new Date());
     return `<div class="row"><div class="grow"><b>${esc(f.nonno_name)}</b> · <span class="small">causale ${esc(causale(f))}</span><br><span class="small">${paid ? 'Pagato fino al ' + esc(f.paid_until) : trial ? 'In prova fino al ' + esc(f.trial_ends) : 'Prova scaduta il ' + esc(f.trial_ends)}</span></div>
@@ -507,6 +512,7 @@ app.addEventListener('click', async e => {
     else if (d.ok) { await run(sb.from('checkins').insert({ family_id: fid() }), 'Grazie! La famiglia vede che stai bene.'); await refresh(); }
     else if (d.quick) addMsg(d.quick, 'nonno');
     else if (d.mic) micClick(d.mic);
+    else if (d.lead) { await run(sb.from('leads').update({ contattato: d.leaddone !== '1' }).eq('id', d.lead)); await refresh(); }
     else if (d.paid) { ask('Pagamento ricevuto?', `<p style="margin:0">Confermi di aver ricevuto il bonifico di <b>${esc(d.name)}</b>? L'abbonamento si allunga di un anno.</p>`, 'Sì, segna pagato', async () => { const until = await run(sb.rpc('mark_paid', { p_family: d.paid })); await run(sb.from('messages').insert({ family_id: d.paid, author_id: S.user.id, author_name: 'DEXIA Service', kind: 'servizio', body: 'Grazie! Abbiamo ricevuto il pagamento: ProntoNonni è attivo fino al ' + until + '.' })); toast('Abbonamento attivo fino al ' + until + '.'); await refresh(); }); }
     else if (d.delacc) ask('Eliminare l\'account?', '<p style="margin:0">Il tuo account viene cancellato per sempre. Se nella famiglia non resta nessun altro, si cancellano anche medicine, messaggi, foto e richieste. Non si può annullare.</p>', 'Sì, elimina per sempre', async () => {
       const r = await callFn({ mode: 'elimina_account', conferma: 'ELIMINA' });

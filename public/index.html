@@ -178,9 +178,8 @@
   <div class="wrap">
     <h2>Prova ProntoNonni gratis per 30 giorni</h2>
     <p class="intro">Lascia i tuoi dati: ti mandiamo il link per attivarla e ti aiutiamo a preparare il telefono dei nonni.</p>
-    <form class="f" name="iscrizione" method="POST" action="/grazie.html" data-netlify="true" netlify-honeypot="bot-field">
-      <input type="hidden" name="form-name" value="iscrizione">
-      <p class="hp"><label>Non compilare questo campo <input name="bot-field"></label></p>
+    <form class="f" name="iscrizione" id="iscrizione" method="POST" action="/grazie.html">
+      <p class="hp"><label>Non compilare questo campo <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
       <label>Il tuo nome<input name="nome" required autocomplete="name"></label>
       <label>La tua email<input name="email" type="email" required autocomplete="email"></label>
       <label>Telefono (facoltativo)<input name="telefono" type="tel" autocomplete="tel"></label>
@@ -188,6 +187,7 @@
       <label class="w">Ti interessano anche i servizi a casa di DEXIA Service?<select name="servizi"><option>Sì, voglio sapere di più</option><option>No, per ora solo l'app</option></select></label>
       <label class="chk w"><input type="checkbox" name="privacy" required> Ho letto l'<a href="privacy.html" style="color:#ffcf33">informativa privacy</a> e acconsento a essere ricontattato.</label>
       <button class="btn sun w" type="submit">Inizia la prova gratuita</button>
+      <p class="w small" id="iscr-err" role="alert" style="color:#ffb4a8;margin:0"></p>
     </form>
     <p class="small" style="color:#b2afa6">Nessuna carta richiesta. Dopo 30 giorni ti mandiamo il link per pagare 20 € all'anno (IVA inclusa): se non ti convince, non paghi nulla.</p>
   </div>
@@ -209,5 +209,24 @@
     <span>In caso di emergenza chiama sempre il 112</span>
   </div>
 </footer>
+<script src="/app/config.js"></script>
+<script>
+document.getElementById('iscrizione').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, v = Object.fromEntries(new FormData(f)), err = document.getElementById('iscr-err'), b = f.querySelector('button[type=submit]');
+  if (v['bot-field']) { location.href = '/grazie.html'; return; }
+  b.disabled = true; err.textContent = '';
+  try {
+    const C = window.PN_CONFIG;
+    const r = await fetch(C.url + '/rest/v1/leads', { method: 'POST',
+      headers: { apikey: C.anonKey, Authorization: 'Bearer ' + C.anonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ nome: v.nome.trim(), email: v.email.trim(), telefono: (v.telefono || '').trim() || null, chi: v.chi, servizi: v.servizi }) });
+    if (!r.ok) throw new Error(r.status);
+    location.href = '/grazie.html';
+  } catch (x) {
+    err.textContent = 'Non siamo riusciti a inviare: riprova o chiamaci allo 06 485250.'; b.disabled = false;
+  }
+});
+</script>
 </body>
 </html>

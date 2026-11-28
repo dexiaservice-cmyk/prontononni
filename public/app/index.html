@@ -23,6 +23,10 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 header{position:sticky;top:0;z-index:5;background:var(--sun);color:var(--sunink);display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px max(4vw,14px)}
 header b{font-size:22px;margin-inline-end:auto}
+.lgbtn{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:14px 22px;border:0;border-radius:22px;background:#1f8f4e;color:#fff;font-size:26px;font-weight:700;text-align:left;box-shadow:0 4px 14px rgba(31,143,78,.3)}
+.lgbtn:hover{background:#18733e}
+.lgbtn span:first-of-type{flex:1}
+.lgbtn .chev{font-size:18px;opacity:.85}
 header .tel{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;text-decoration:none;font-weight:700;font-size:20px;padding:8px 14px;border-radius:999px;white-space:nowrap;min-height:44px}
 .seg{display:flex;background:rgba(0,0,0,.1);border-radius:999px;padding:4px}
 .seg button{border:0;background:none;padding:10px 16px;border-radius:999px;font-weight:700;min-height:44px}
@@ -266,6 +270,11 @@ const chats = {}, chBusy = {};
 for (const k in CH) { chBusy[k] = false; try { chats[k] = JSON.parse(localStorage.getItem(CH[k].store)) || []; } catch (e) { chats[k] = []; } }
 let mailBusy = false;
 const aiBusyAny = () => Object.values(chBusy).some(Boolean);
+let lgOpen = false;
+function lgSection(sub) {
+  return `<button class="lgbtn" data-lgtoggle="1" type="button" aria-expanded="${lgOpen}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 2c.5 3-1.2 4.9-2.7 6.6C7.8 10.3 6.5 12 6.5 14.5A5.5 5.5 0 0 0 12 20a5.5 5.5 0 0 0 5.5-5.5c0-2.2-1-3.8-2-5 .1 1.6-.5 2.8-1.6 3.3.4-3.6-.6-7.7-1.9-10.8zM12 18a2.5 2.5 0 0 1-2.5-2.5c0-1.4 1-2.2 1.9-3.2.3 1 1 1.6 1.8 1.9.8.4 1.3 1.1 1.3 2A2.5 2.5 0 0 1 12 18z"/></svg><span>Longevità</span><span class="chev" aria-hidden="true">${lgOpen ? '▲' : '▼'}</span></button>
+  ${lgOpen ? `<p class="sub" style="margin-top:12px">${sub}</p>${aiBox('lg')}` : ''}`;
+}
 function aiBox(ch = 'ai') {
   const c = CH[ch], list = chats[ch], b = chBusy[ch];
   return `<div class="chat" id="chat-${ch}">${list.length ? list.map(m => `<div class="bub ${m.role === 'user' ? 'me' : ''}"><small>${m.role === 'user' ? esc(short()) : c.who}</small>${esc(m.content || 'Sto pensando…')}</div>`).join('') : `<p class="small" style="margin:0">${esc(c.intro)}</p>`}</div>
@@ -342,7 +351,7 @@ function viewNonni() {
   <div class="quick">${QUICK.map(q => `<button data-quick="${esc(q)}" type="button">${esc(q)}</button>`).join('')}</div>
   ${sendForm('msg-n', 'Scrivi un messaggio')}
   <h2>Parla con l'assistente</h2>${aiBox()}
-  <h2>Longevità</h2><p class="sub">Alimentazione, integratori e movimento per vivere a lungo e bene.</p>${aiBox('lg')}
+  <div style="margin-top:30px"></div>${lgSection('Alimentazione, integratori e movimento per vivere a lungo e bene.')}
   ${S.fam.mail_consent && S.mail.length ? `<h2>La tua posta</h2><ul class="list">${S.mail.slice(0, 3).map(m => mailItem(m, true)).join('')}</ul>` : ''}
   <h2>Ho bisogno di…</h2>
   <div class="grid">${NEEDS.map(n => `<button class="need" data-need="${n[0]}" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${n[2]}</svg>${n[1]}</button>`).join('')}</div>
@@ -405,7 +414,7 @@ function viewFamiglia() {
   <form class="add" data-form="settings"><label class="w">Nome dei nonni nell'app<input name="nonno" required value="${esc(f.nonno_name)}"></label><label class="w">Indirizzo (per DEXIA Service)<input name="address" value="${esc(f.address || '')}"></label>
   <p class="w small" style="margin:0">Richieste che vanno subito a DEXIA Service:</p>${NEEDS.map(n => `<label class="chk"><input type="checkbox" name="svc_${n[0]}"${(f.auto_service || []).includes(n[0]) ? ' checked' : ''}> ${n[1]}</label>`).join('')}
   <button class="btn fill w" type="submit">Salva</button></form>
-  <h2>Longevità</h2><p class="sub">Domande su alimentazione, integratori e movimento per ${esc(S.fam.nonno_name)} o per voi.</p>${aiBox('lg')}
+  <div style="margin-top:30px"></div>${lgSection('Domande su alimentazione, integratori e movimento per ' + esc(S.fam.nonno_name) + ' o per voi.')}
   <h2>Abbonamento</h2>
   <p>${f.paid_until && f.paid_until >= dkey(new Date()) ? `Abbonamento attivo fino al <b>${esc(f.paid_until)}</b>.` : f.trial_ends >= dkey(new Date()) ? `Prova gratuita fino al <b>${esc(f.trial_ends)}</b> (ancora ${daysLeft(f.trial_ends)} giorni).` : '<b>Prova terminata.</b>'}</p>
   ${!(f.paid_until && f.paid_until >= dkey(new Date())) && daysLeft(f.trial_ends) <= 10 || (f.paid_until && daysLeft(f.paid_until) <= 30) ? payBox() : '<p class="small">Dieci giorni prima della scadenza qui compaiono i dati per il bonifico.</p>'}
@@ -475,6 +484,7 @@ app.addEventListener('click', async e => {
     else if (d.quick) addMsg(d.quick, 'nonno');
     else if (d.mic) micClick(d.mic);
     else if (d.paid) { ask('Pagamento ricevuto?', `<p style="margin:0">Confermi di aver ricevuto il bonifico di <b>${esc(d.name)}</b>? L'abbonamento si allunga di un anno.</p>`, 'Sì, segna pagato', async () => { const until = await run(sb.rpc('mark_paid', { p_family: d.paid })); await run(sb.from('messages').insert({ family_id: d.paid, author_id: S.user.id, author_name: 'DEXIA Service', kind: 'servizio', body: 'Grazie! Abbiamo ricevuto il pagamento: ProntoNonni è attivo fino al ' + until + '.' })); toast('Abbonamento attivo fino al ' + until + '.'); await refresh(); }); }
+    else if (d.lgtoggle) { lgOpen = !lgOpen; render(); }
     else if (d.ai) askAI(d.ai, d.ch || 'ai');
     else if (d.aireset) { const ch = CH[d.aireset] ? d.aireset : 'ai'; chats[ch] = []; try { localStorage.removeItem(CH[ch].store); } catch (e) {} render(); }
     else if (d.mailoff) { await run(sb.from('families').update({ mail_consent: false }).eq('id', fid()), 'Posta scollegata.'); await refresh(); }

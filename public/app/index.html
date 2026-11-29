@@ -23,6 +23,13 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--sky);outline-offset:3px}
 header{position:sticky;top:0;z-index:5;background:var(--sun);color:var(--sunink);display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px max(4vw,14px)}
 header b{font-size:22px;margin-inline-end:auto}
+.whogrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 6px}
+.big.who{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;min-height:150px;padding:18px 12px;border-radius:24px;border:3px solid transparent;background:var(--sun);color:var(--sunink);font-size:24px}
+.big.who + .big.who{background:#e6efff;color:#13306b}
+.big.who .ico{font-size:52px;line-height:1}
+.big.who small{display:block;font-size:16px;font-weight:400;margin-top:4px}
+.big.who.on{border-color:var(--ink)}
+@media(max-width:380px){.whogrid{grid-template-columns:1fr}}
 .lgbtn{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:14px 22px;border:0;border-radius:22px;background:#1f8f4e;color:#fff;font-size:26px;font-weight:700;text-align:left;box-shadow:0 4px 14px rgba(31,143,78,.3)}
 .lgbtn:hover{background:#18733e}
 .lgbtn span:first-of-type{flex:1}
@@ -268,12 +275,16 @@ function payBox() {
 const short = () => (S.fam ? S.fam.nonno_name : '').replace(/^nonn[oa]\s+/i, '');
 
 /* ---------- schermate di accesso ---------- */
+let loginAs = '';
 function viewLogin() {
-  return `<div class="card"><h1>Benvenuti in ProntoNonni</h1>
-  <h2>Sono un familiare</h2><p class="small" style="margin:0">Ti mandiamo un'email con il link per entrare, senza password.</p>
+  const big = (k, ico, t, sub) => `<button class="big who${loginAs === k ? ' on' : ''}" data-loginas="${k}" type="button" aria-expanded="${loginAs === k}"><span class="ico" aria-hidden="true">${ico}</span><span><b>${t}</b><small>${sub}</small></span></button>`;
+  return `<div class="card"><h1>Benvenuti in ProntoNonni</h1><p class="sub">Chi sta usando questo telefono?</p>
+  <div class="whogrid">${big('nonni', '👵', 'Nonni', 'Entro con il codice della famiglia')}${big('famiglia', '👨‍👩‍👧', 'Famiglia', 'Figli, nipoti e chi aiuta')}</div>
+  ${loginAs === 'nonni' ? `<h2>Telefono dei nonni</h2><p class="small" style="margin:0">Inserisci il codice che un familiare ha creato nell'app.</p>
+  <form data-form="nonnocode" class="add" style="grid-template-columns:1fr"><label>Codice<input name="code" required autocomplete="off" style="font-size:28px;letter-spacing:.1em;text-transform:uppercase"></label><button class="btn fill" type="submit">Entra</button></form></div>` : ''}
+  ${loginAs === 'famiglia' ? `<h2>Famiglia</h2><p class="small" style="margin:0">Ti mandiamo un'email con il link per entrare, senza password.</p>
   <form data-form="login" class="add" style="grid-template-columns:1fr"><label>La tua email<input name="email" type="email" required autocomplete="email"></label><button class="btn fill" type="submit">Mandami il link</button></form>
-  <h2>Questo è il telefono dei nonni</h2><p class="small" style="margin:0">Inserisci il codice che un familiare ha creato nell'app.</p>
-  <form data-form="nonnocode" class="add" style="grid-template-columns:1fr"><label>Codice<input name="code" required autocomplete="off" style="font-size:28px;letter-spacing:.1em;text-transform:uppercase"></label><button class="btn fill" type="submit">Entra</button></form></div>`;
+` : ''}</div>`;
 }
 function viewOnboard() {
   return `<div class="card"><h1>Iniziamo</h1><p>Sei entrato come <b>${esc(S.user.email || 'utente')}</b>.</p>
@@ -520,6 +531,7 @@ app.addEventListener('click', async e => {
       try { localStorage.clear(); } catch (e) {}
       await sb.auth.signOut(); toast('Account eliminato.'); loadAll();
     });
+    else if (d.loginas) { loginAs = loginAs === d.loginas ? '' : d.loginas; render(); const i = app.querySelector('form input'); if (i) i.focus(); }
     else if (d.lgtoggle) { lgOpen = !lgOpen; render(); }
     else if (d.ai) askAI(d.ai, d.ch || 'ai');
     else if (d.aireset) { const ch = CH[d.aireset] ? d.aireset : 'ai'; chats[ch] = []; try { localStorage.removeItem(CH[ch].store); } catch (e) {} render(); }

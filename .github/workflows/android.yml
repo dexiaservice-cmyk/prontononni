@@ -1,4 +1,5 @@
 name: App Android
+# Build AAB per Google Play
 on:
   push:
     branches: [main]

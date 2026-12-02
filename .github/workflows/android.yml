@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths: ['mobile/**', 'public/app/**', '.github/workflows/android.yml']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -37,3 +39,10 @@ jobs:
           path: |
             mobile/android/app/build/outputs/apk/debug/*.apk
             mobile/android/app/build/outputs/bundle/release/*.aab
+      - name: Pubblica l'AAB sul ramo build-output (per la firma)
+        working-directory: .
+        run: |
+          mkdir /tmp/out && cp mobile/android/app/build/outputs/bundle/release/*.aab /tmp/out/
+          cd /tmp/out && git init -q && git checkout -q -b build-output
+          git -c user.name=ci -c user.email=ci@prontononni.it add . && git -c user.name=ci -c user.email=ci@prontononni.it commit -qm "AAB ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-output

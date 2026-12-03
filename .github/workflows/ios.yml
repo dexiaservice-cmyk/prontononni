@@ -2,11 +2,12 @@ name: App iPhone (prova di compilazione)
 on:
   push:
     branches: [main]
-    paths: ['mobile/**', 'public/app/**', '.github/workflows/ios.yml']
+    paths: ['mobile/**', '!mobile/android/**', 'public/app/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 45
     defaults: { run: { working-directory: mobile } }
     steps:
       - uses: actions/checkout@v4

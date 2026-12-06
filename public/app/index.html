@@ -195,24 +195,72 @@ async function loadFamily() {
   await signMedia();
   syncMedNotifs();
 }
-/* promemoria medicine come notifiche del telefono (solo nell'app iPhone/Android, sul telefono dei nonni) */
-let medSig = '';
+/* promemoria come notifiche del telefono (solo nell'app iPhone/Android, sul telefono dei nonni):
+   medicine (con tasti "Presa" e "Fra 15 minuti"), "Sto bene" nelle ore in cui è da sola, appuntamenti */
+let notifSig = '', notifInit = false;
+const LNp = () => NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+async function initNotifs(LN) {
+  if (notifInit) return; notifInit = true;
+  try { await LN.createChannel({ id: 'promemoria', name: 'Promemoria', description: 'Medicine, "Sto bene" e appuntamenti', importance: 5, visibility: 1, vibration: true }); } catch (e) {}
+  await LN.registerActionTypes({ types: [
+    { id: 'MED', actions: [{ id: 'presa', title: 'Presa ✓' }, { id: 'dopo', title: 'Fra 15 minuti' }] },
+    { id: 'OK', actions: [{ id: 'bene', title: 'Sto bene ✓' }] }
+  ] });
+  LN.addListener('localNotificationActionPerformed', async ev => {
+    const x = (ev.notification && ev.notification.extra) || {};
+    try {
+      if (!S.mem) await loadAll();
+      if (!S.mem) return;
+      if (x.kind === 'med' && ev.actionId === 'presa') {
+        await sb.from('med_logs').upsert({ family_id: fid(), med_id: x.medId, day: dkey(new Date()) });
+        toast('Perfetto, medicina segnata come presa.'); await refresh();
+      } else if (x.kind === 'med' && ev.actionId === 'dopo') {
+        await LN.schedule({ notifications: [{ id: 9000 + Math.floor(Math.random() * 900), title: 'Promemoria medicina', body: ev.notification.body, channelId: 'promemoria', actionTypeId: 'MED', extra: x, schedule: { at: new Date(Date.now() + 15 * 60000), allowWhileIdle: true } }] });
+        toast('Va bene, te lo ricordo fra 15 minuti.');
+      } else if (x.kind === 'ok' && ev.actionId === 'bene') {
+        await sb.from('checkins').insert({ family_id: fid() });
+        toast('Grazie! La famiglia vede che stai bene.'); await refresh();
+      }
+    } catch (e) { console.warn('azione notifica', e); }
+  });
+}
 async function syncMedNotifs() {
-  const LN = NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+  const LN = LNp();
   if (!LN || !S.mem || S.mem.role !== 'nonno') return;
-  const sig = JSON.stringify(S.meds.map(m => [m.id, m.at_time, m.name, m.dose]));
-  if (sig === medSig) return; medSig = sig;
+  const f = S.fam || {};
+  const sig = JSON.stringify([S.meds.map(m => [m.id, m.at_time, m.name, m.dose]), f.solo_on, f.solo_from, f.solo_to, f.solo_every, S.appts.map(a => [a.id, a.day, a.at_time, a.title])]);
+  if (sig === notifSig) return;
   try {
     const perm = await LN.checkPermissions();
     if (perm.display !== 'granted' && (await LN.requestPermissions()).display !== 'granted') return;
+    notifSig = sig;
+    await initNotifs(LN);
     const pending = await LN.getPending();
-    if (pending.notifications.length) await LN.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) });
-    await LN.schedule({ notifications: S.meds.slice(0, 60).map((m, i) => {
+    const old = pending.notifications.filter(n => n.id < 9000);
+    if (old.length) await LN.cancel({ notifications: old.map(n => ({ id: n.id })) });
+    const list = [], base = { channelId: 'promemoria', smallIcon: 'ic_stat_icon' };
+    S.meds.slice(0, 40).forEach((m, i) => {
       const [h, mi] = String(m.at_time).split(':').map(Number);
-      return { id: 1000 + i, title: 'È ora della medicina', body: m.name + (m.dose ? ' · ' + m.dose : '') + '. Apri ProntoNonni e tocca "Ho preso la medicina".',
-        schedule: { on: { hour: h, minute: mi }, allowWhileIdle: true } };
-    }) });
-  } catch (e) { console.warn('notifiche', e); }
+      list.push({ ...base, id: 1000 + i, title: 'È ora della medicina', body: m.name + (m.dose ? ' · ' + m.dose : ''), actionTypeId: 'MED', extra: { kind: 'med', medId: m.id },
+        schedule: { on: { hour: h, minute: mi }, allowWhileIdle: true } });
+    });
+    if (f.solo_on) {
+      const a = toMin(f.solo_from), b = toMin(f.solo_to), step = Math.max(30, f.solo_every || 60);
+      for (let t = a + step, i = 0; t <= b && i < 30; t += step, i++)
+        list.push({ ...base, id: 3000 + i, title: 'Tutto bene?', body: 'Tocca "Sto bene": così la famiglia è tranquilla.', actionTypeId: 'OK', extra: { kind: 'ok' },
+          schedule: { on: { hour: Math.floor(t / 60) % 24, minute: t % 60 }, allowWhileIdle: true } });
+    }
+    const now = Date.now();
+    S.appts.slice(0, 20).forEach((ap, i) => {
+      const when = new Date(ap.day + 'T' + (t5(ap.at_time) || '09:00') + ':00');
+      const eve = new Date(ap.day + 'T12:00'); eve.setDate(eve.getDate() - 1); eve.setHours(18, 0, 0, 0);
+      const body = ap.title + ' alle ' + t5(ap.at_time) + (ap.place ? ' · ' + ap.place : '');
+      if (eve.getTime() > now) list.push({ ...base, id: 5000 + i * 2, title: 'Domani hai un appuntamento', body, schedule: { at: eve, allowWhileIdle: true } });
+      const before = new Date(when.getTime() - 60 * 60000);
+      if (before.getTime() > now) list.push({ ...base, id: 5001 + i * 2, title: 'Fra un\'ora hai un appuntamento', body, schedule: { at: before, allowWhileIdle: true } });
+    });
+    if (list.length) await LN.schedule({ notifications: list });
+  } catch (e) { notifSig = ''; console.warn('notifiche', e); }
 }
 async function loadOperator() {
   const { data } = await sb.from('requests').select('*, families(nonno_name, address, zone)').not('svc', 'is', null).order('created_at', { ascending: false }).limit(100);
@@ -591,6 +639,7 @@ function micClick(key) {
 
 /* ---------- avvio ---------- */
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') loadAll(); });
+if (LNp()) initNotifs(LNp()).catch(e => console.warn('notifiche', e));
 loadAll();
 setInterval(() => { if (!busy()) render(); }, 60000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/app/sw.js').catch(() => {});

@@ -1,9 +1,12 @@
 name: App iPhone (pubblica su App Store Connect)
 # Si avvia a mano (Actions > questo workflow > Run workflow) o con: gh workflow run ios-release.yml
 # Segreti richiesti (Settings > Secrets and variables > Actions):
-#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (contenuto del file AuthKey_XXXX.p8, ruolo Admin)
+#   ASC_KEY_P8 = contenuto del file AuthKey_GT6PY3YN4M.p8 (chiave "GitHub ProntoNonni", ruolo Admin)
 on:
   workflow_dispatch:
+env:
+  ASC_KEY_ID: GT6PY3YN4M
+  ASC_ISSUER_ID: 0e3465bd-221f-4050-8362-709452100e9e
 jobs:
   upload:
     runs-on: macos-15
@@ -18,15 +21,12 @@ jobs:
       - name: Chiave API App Store Connect
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
         run: |
-          test -n "$ASC_KEY_ID" && test -n "$ASC_KEY_P8" || { echo "Mancano i segreti ASC_KEY_ID / ASC_KEY_P8"; exit 1; }
+          test -n "$ASC_KEY_ID" && test -n "$ASC_KEY_P8" || { echo "Manca il segreto ASC_KEY_P8"; exit 1; }
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
       - name: Archivio firmato
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -o pipefail
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
@@ -39,8 +39,6 @@ jobs:
             archive | tail -40
       - name: Carica su App Store Connect
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           set -o pipefail
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \

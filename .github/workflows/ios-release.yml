@@ -26,7 +26,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
       - name: Archivio firmato
-        env:
         run: |
           set -o pipefail
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
@@ -38,7 +37,6 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             archive | tail -40
       - name: Carica su App Store Connect
-        env:
         run: |
           set -o pipefail
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \

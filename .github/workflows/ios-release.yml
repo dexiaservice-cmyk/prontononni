@@ -1,11 +1,11 @@
 name: App iPhone (pubblica su App Store Connect)
 # Si avvia a mano (Actions > questo workflow > Run workflow) o con: gh workflow run ios-release.yml
 # Segreti richiesti (Settings > Secrets and variables > Actions):
-#   ASC_KEY_P8 = contenuto del file AuthKey_GT6PY3YN4M.p8 (chiave "GitHub ProntoNonni", ruolo Admin)
+#   ASC_KEY_P8 = contenuto del file AuthKey_K7ZH44PNAQ.p8 (chiave "GitHub ProntoNonni 2", ruolo Admin)
 on:
   workflow_dispatch:
 env:
-  ASC_KEY_ID: GT6PY3YN4M
+  ASC_KEY_ID: K7ZH44PNAQ
   ASC_ISSUER_ID: 0e3465bd-221f-4050-8362-709452100e9e
 jobs:
   upload:

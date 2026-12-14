@@ -307,10 +307,12 @@ function reqStatus(r) {
   if (r.svc === 'richiesta') return 'Inviata a DEXIA Service, in attesa di conferma';
   return r.claimed_by ? 'Ci pensa ' + r.claimed_by : 'In attesa: nessuno se ne occupa ancora';
 }
-const active = () => S.fam && ((S.fam.paid_until && S.fam.paid_until >= dkey(new Date())) || S.fam.trial_ends >= dkey(new Date()));
+const active = () => S.fam && (IOS || (S.fam.paid_until && S.fam.paid_until >= dkey(new Date())) || S.fam.trial_ends >= dkey(new Date()));
 const causale = f => 'ProntoNonni ' + f.nonno_name + ' ' + String(f.id).slice(0, 6).toUpperCase();
 const daysLeft = d => Math.round((new Date(d + 'T12:00') - new Date(dkey(new Date()) + 'T12:00')) / 864e5);
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+// sull'app iPhone ProntoNonni è gratuita: niente prova, scadenza o rinnovo (regole App Store)
+const IOS = NATIVE && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios';
 const delBtn = () => !C.accountDelete ? '' : '<p><button class="btn" data-delacc="1" type="button" style="border-color:var(--sos);color:var(--sos)">Elimina il mio account</button></p>';
 function payBox() {
   if (NATIVE) return '<p class="small">Per il rinnovo dell\'abbonamento contatta DEXIA Service.</p>';
@@ -338,7 +340,7 @@ function viewLogin() {
 function viewOnboard() {
   return `<div class="card"><h1>Iniziamo</h1><p>Sei entrato come <b>${esc(S.user.email || 'utente')}</b>.</p>
   <h2>Crea la famiglia</h2>
-  <form data-form="newfam" class="add" style="grid-template-columns:1fr"><label>Come chiamate i nonni?<input name="nonno" required placeholder="Es. Nonna Lucia"></label><label>Il tuo nome<input name="me" required placeholder="Es. Diego"></label><button class="btn fill" type="submit">Crea e inizia la prova di 30 giorni</button></form>
+  <form data-form="newfam" class="add" style="grid-template-columns:1fr"><label>Come chiamate i nonni?<input name="nonno" required placeholder="Es. Nonna Lucia"></label><label>Il tuo nome<input name="me" required placeholder="Es. Diego"></label><button class="btn fill" type="submit">${IOS ? 'Crea la famiglia' : 'Crea e inizia la prova di 30 giorni'}</button></form>
   <h2>Ho un codice d'invito</h2>
   <form data-form="join" class="add" style="grid-template-columns:1fr"><label>Codice<input name="code" required autocomplete="off" style="text-transform:uppercase"></label><label>Il tuo nome<input name="me" required></label><button class="btn fill" type="submit">Entra nella famiglia</button></form>
   <p><button class="btn" data-logout="1" type="button">Esci</button></p>${delBtn()}</div>`;
@@ -379,6 +381,7 @@ async function askAI(text, ch = 'ai') {
   render(); scrollAI(ch); refresh();
 }
 async function callFn(body) {
+  if (IOS) body.app = 'ios';
   const { data, error } = await sb.functions.invoke('assistente', { body });
   if (!error) return data || {};
   try { return await error.context.json(); } catch (e) { return {}; }
@@ -501,9 +504,10 @@ function viewFamiglia() {
   <p class="w small" style="margin:0">Richieste che vanno subito a DEXIA Service:</p>${NEEDS.map(n => `<label class="chk"><input type="checkbox" name="svc_${n[0]}"${(f.auto_service || []).includes(n[0]) ? ' checked' : ''}> ${n[1]}</label>`).join('')}
   <button class="btn fill w" type="submit">Salva</button></form>
   <div style="margin-top:30px"></div>${lgSection('Domande su alimentazione, integratori e movimento per ' + esc(S.fam.nonno_name) + ' o per voi.')}
-  <h2>Abbonamento</h2>
+  ${IOS ? '' : `  <h2>Abbonamento</h2>
   <p>${f.paid_until && f.paid_until >= dkey(new Date()) ? `Abbonamento attivo fino al <b>${esc(f.paid_until)}</b>.` : f.trial_ends >= dkey(new Date()) ? `Prova gratuita fino al <b>${esc(f.trial_ends)}</b> (ancora ${daysLeft(f.trial_ends)} giorni).` : '<b>Prova terminata.</b>'}</p>
   ${!(f.paid_until && f.paid_until >= dkey(new Date())) && daysLeft(f.trial_ends) <= 10 || (f.paid_until && daysLeft(f.paid_until) <= 30) ? payBox() : NATIVE ? '' : '<p class="small">Dieci giorni prima della scadenza qui compaiono i dati per il bonifico.</p>'}
+`}
   <p><a class="btn" style="background:#1f8f4e;border-color:#1f8f4e;color:#fff" href="https://wa.me/3906485250" target="_blank" rel="noopener">Scrivici su WhatsApp: 06 485250</a></p>
   <p><a class="btn" href="https://www.facebook.com/share/1CNVRVMiFZ/" target="_blank" rel="noopener">Seguici su Facebook</a></p>
   <p><a class="btn" href="https://t.me/prontononni" target="_blank" rel="noopener">Canale Telegram</a></p>
@@ -603,7 +607,7 @@ app.addEventListener('submit', async e => {
   try {
     if (k === 'login') { await run(sb.auth.signInWithOtp({ email: v.email.trim(), options: { emailRedirectTo: location.origin + '/app/' } })); app.innerHTML = `<div class="card"><h1>Controlla la posta</h1><p>Ti abbiamo mandato un link a <b>${esc(v.email)}</b>. Aprilo da questo telefono per entrare.</p></div>`; }
     else if (k === 'nonnocode') { const { error } = await sb.auth.signInAnonymously(); if (error) return toast('Accesso non riuscito: ' + error.message); await run(sb.rpc('join_family', { p_code: v.code, p_my_name: 'Telefono dei nonni' })); S.viewSet = false; await loadAll(); }
-    else if (k === 'newfam') { await run(sb.rpc('create_family', { p_nonno_name: v.nonno.trim(), p_my_name: v.me.trim() }), 'Famiglia creata: 30 giorni di prova gratuita.'); S.viewSet = false; S.view = 'famiglia'; await loadAll(); }
+    else if (k === 'newfam') { await run(sb.rpc('create_family', { p_nonno_name: v.nonno.trim(), p_my_name: v.me.trim() }), IOS ? 'Famiglia creata.' : 'Famiglia creata: 30 giorni di prova gratuita.'); S.viewSet = false; S.view = 'famiglia'; await loadAll(); }
     else if (k === 'join') { await run(sb.rpc('join_family', { p_code: v.code, p_my_name: v.me.trim() }), 'Sei entrato nella famiglia.'); S.viewSet = false; await loadAll(); }
     else if (k === 'iban') { await run(sb.from('app_settings').update({ holder: v.holder.trim(), iban: v.iban.replace(/\s+/g, ' ').trim().toUpperCase() }).eq('id', 1), 'Dati del bonifico salvati.'); const st = await sb.from('app_settings').select('*').maybeSingle(); S.settings = st.data || {}; render(); }
     else if (CH[k]) { if (v.text.trim()) askAI(v.text.trim(), k); }

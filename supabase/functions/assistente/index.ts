@@ -63,7 +63,9 @@ Deno.serve(async (req) => {
     if (!mem) return json({ error: 'Non fai parte di questa famiglia.' }, 403);
     const { data: fam } = await db.from('families').select('nonno_name, trial_ends, paid_until, mail_consent').eq('id', fid).single();
     const oggi = oggiRoma();
-    if (!(fam.trial_ends >= oggi || (fam.paid_until && fam.paid_until >= oggi))) return json({ error: 'Abbonamento scaduto.' }, 402);
+    // sull'app iPhone ProntoNonni è gratuita (regole App Store): niente blocco per scadenza; resta il limite giornaliero
+    const daIphone = body.app === 'ios';
+    if (!daIphone && !(fam.trial_ends >= oggi || (fam.paid_until && fam.paid_until >= oggi))) return json({ error: 'Abbonamento scaduto.' }, 402);
 
     // limite giornaliero per famiglia
     const { data: uso } = await admin.from('ai_usage').select('count').eq('family_id', fid).eq('day', oggi).maybeSingle();

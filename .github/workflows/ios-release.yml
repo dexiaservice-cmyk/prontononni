@@ -9,7 +9,7 @@ env:
   ASC_ISSUER_ID: 0e3465bd-221f-4050-8362-709452100e9e
 jobs:
   upload:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     defaults: { run: { working-directory: mobile } }
     steps:

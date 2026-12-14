@@ -334,9 +334,10 @@ function viewLogin() {
   ${loginAs === 'nonni' ? `<h2>Telefono dei nonni</h2><p class="small" style="margin:0">Inserisci il codice che un familiare ha creato nell'app.</p>
   <form data-form="nonnocode" class="add" style="grid-template-columns:1fr"><label>Codice<input name="code" required autocomplete="off" style="font-size:28px;letter-spacing:.1em;text-transform:uppercase"></label><button class="btn fill" type="submit">Entra</button></form></div>` : ''}
   ${loginAs === 'famiglia' ? `<h2>Famiglia</h2><p class="small" style="margin:0">Ti mandiamo un'email con il link per entrare, senza password.</p>
-  <form data-form="login" class="add" style="grid-template-columns:1fr"><label>La tua email<input name="email" type="email" required autocomplete="email"></label><button class="btn fill" type="submit">${NATIVE ? 'Mandami il codice' : 'Mandami il link'}</button></form>
+  ${NATIVE ? `<form data-form="pwlogin" class="add" style="grid-template-columns:1fr"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><button class="btn fill" type="submit" name="act" value="in">Entra</button><button class="btn" type="submit" name="act" value="new">Sono nuovo: crea l'account</button></form>`
+  : `<form data-form="login" class="add" style="grid-template-columns:1fr"><label>La tua email<input name="email" type="email" required autocomplete="email"></label><button class="btn fill" type="submit">Mandami il link</button></form>
   <details style="margin-top:12px"><summary class="small">Entra con email e password</summary>
-  <form data-form="pwlogin" class="add" style="grid-template-columns:1fr"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="btn fill" type="submit">Entra</button></form></details>
+  <form data-form="pwlogin" class="add" style="grid-template-columns:1fr"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="btn fill" type="submit" name="act" value="in">Entra</button></form></details>`}
 ` : ''}</div>`;
 }
 function viewOnboard() {
@@ -574,6 +575,7 @@ app.addEventListener('click', async e => {
   try {
     if (d.view) { S.view = d.view; render(); window.scrollTo(0, 0); }
     else if (d.logout) { await sb.auth.signOut(); location.reload(); }
+    else if (d.relogin) render();
     else if (d.take) { await run(sb.from('med_logs').upsert({ family_id: fid(), med_id: d.take, day: dkey(new Date()) }), 'Perfetto, medicina segnata come presa.'); await refresh(); }
     else if (d.ok) { await run(sb.from('checkins').insert({ family_id: fid() }), 'Grazie! La famiglia vede che stai bene.'); await refresh(); }
     else if (d.quick) addMsg(d.quick, 'nonno');
@@ -607,16 +609,18 @@ app.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, k = f.dataset.form, v = Object.fromEntries(new FormData(f));
   if (dictOn) stopMic();
   try {
-    if (k === 'login') {
-      const email = v.email.trim();
-      await run(sb.auth.signInWithOtp({ email, options: { emailRedirectTo: (NATIVE ? 'https://prontononni.it' : location.origin) + '/app/' } }));
-      // nell'app (iPhone/Android) il link aprirebbe il browser: si entra con il codice dell'email
-      app.innerHTML = NATIVE ? `<div class="card"><h1>Controlla la posta</h1><p>Ti abbiamo mandato un'email a <b>${esc(email)}</b>. Scrivi qui il codice che trovi nell'email.</p>
-      <form data-form="otpcode" class="add" style="grid-template-columns:1fr"><input type="hidden" name="email" value="${esc(email)}"><label>Codice<input name="code" required inputmode="numeric" autocomplete="one-time-code" style="font-size:28px;letter-spacing:.15em"></label><button class="btn fill" type="submit">Entra</button></form></div>`
-        : `<div class="card"><h1>Controlla la posta</h1><p>Ti abbiamo mandato un link a <b>${esc(email)}</b>. Aprilo da questo telefono per entrare.</p></div>`;
+    if (k === 'login') { await run(sb.auth.signInWithOtp({ email: v.email.trim(), options: { emailRedirectTo: location.origin + '/app/' } })); app.innerHTML = `<div class="card"><h1>Controlla la posta</h1><p>Ti abbiamo mandato un link a <b>${esc(v.email)}</b>. Aprilo da questo telefono per entrare.</p></div>`; }
+    else if (k === 'pwlogin') {
+      const email = v.email.trim(), act = (e.submitter && e.submitter.value) || 'in';
+      if (act === 'new') {
+        // nell'app: account con password; il link di conferma si può aprire anche nel browser, poi si torna qui e si entra
+        const d = await run(sb.auth.signUp({ email, password: v.password, options: { emailRedirectTo: 'https://prontononni.it/app/' } }));
+        if (d && d.session) return loadAll();
+        app.innerHTML = `<div class="card"><h1>Controlla la posta</h1><p>Ti abbiamo mandato un'email a <b>${esc(email)}</b>. Tocca il link per confermare, poi torna in ProntoNonni e tocca <b>Entra</b> con la tua password.</p><p><button class="btn fill" type="button" data-relogin="1">Torna all'accesso</button></p></div>`;
+        return;
+      }
+      await run(sb.auth.signInWithPassword({ email, password: v.password })); await loadAll();
     }
-    else if (k === 'otpcode') { await run(sb.auth.verifyOtp({ email: v.email, token: v.code.replace(/\s/g, ''), type: 'email' })); await loadAll(); }
-    else if (k === 'pwlogin') { await run(sb.auth.signInWithPassword({ email: v.email.trim(), password: v.password })); await loadAll(); }
     else if (k === 'nonnocode') { const { error } = await sb.auth.signInAnonymously(); if (error) return toast('Accesso non riuscito: ' + error.message); await run(sb.rpc('join_family', { p_code: v.code, p_my_name: 'Telefono dei nonni' })); S.viewSet = false; await loadAll(); }
     else if (k === 'newfam') { await run(sb.rpc('create_family', { p_nonno_name: v.nonno.trim(), p_my_name: v.me.trim() }), IOS ? 'Famiglia creata.' : 'Famiglia creata: 30 giorni di prova gratuita.'); S.viewSet = false; S.view = 'famiglia'; await loadAll(); }
     else if (k === 'join') { await run(sb.rpc('join_family', { p_code: v.code, p_my_name: v.me.trim() }), 'Sei entrato nella famiglia.'); S.viewSet = false; await loadAll(); }

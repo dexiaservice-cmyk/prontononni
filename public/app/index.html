@@ -641,7 +641,8 @@ app.addEventListener('submit', async e => {
 document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { S.view = b.dataset.view; render(); window.scrollTo(0, 0); } });
 
 /* ---------- microfono (dettatura del browser) ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// nell'app nativa il riconoscimento vocale del browser non funziona: si usa il microfono della tastiera
+const SR = NATIVE ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
 let rec = null, dictOn = false, dictKey = null, dictBase = '';
 function micInput() { return document.querySelector(`[data-form="${dictKey}"] input[name=text]`) || null; }
 function stopMic() { try { rec && rec.stop(); } catch (e) {} }

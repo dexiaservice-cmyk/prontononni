@@ -43,7 +43,8 @@ Deno.serve(async (req) => {
       if (body.conferma !== 'ELIMINA') return json({ error: 'Conferma mancante.' }, 400);
       const { data: sole, error: e1 } = await admin.rpc('pn_account_cleanup', { p_uid: user.id });
       if (e1) throw e1;
-      for (const f of (sole || []) as string[]) {
+      const DEMO = 'a0000000-0000-4000-8000-00000000d0e0'; // famiglia di prova per i revisori: non si cancella mai
+      for (const f of ((sole || []) as string[]).filter((x) => x !== DEMO)) {
         // foto e audio della famiglia che resta senza membri
         for (let giro = 0; giro < 20; giro++) {
           const { data: files } = await admin.storage.from('media').list(f, { limit: 100 });

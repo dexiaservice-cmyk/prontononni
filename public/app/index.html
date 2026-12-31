@@ -495,12 +495,14 @@ function apptRow(a, fam) {
 }
 
 /* ---------- vista famiglia ---------- */
+const GUIDA_FAM = `Benvenuto in ProntoNonni! Ti spiego in due minuti come funziona. Il nonno, o la nonna, usa il suo telefono con una schermata semplice: grandi pulsanti per dire Sto bene, per chiedere aiuto e per segnare le medicine prese. Può anche toccare il viso della nonnina in alto e parlare: l'assistente gli risponde a voce. Tu, qui nella parte Famiglia, vedi tutto da casa tua. In alto trovi come va oggi: le medicine prese, le richieste aperte e il prossimo appuntamento. Se il nonno non preme Sto bene entro l'orario stabilito, compare un avviso rosso: è il momento di chiamarlo. Nei Messaggi potete scrivervi. Nelle Richieste di aiuto vedi cosa gli serve: puoi rispondere Ci penso io, oppure affidarla a DEXIA Service. Più sotto aggiungi le medicine con l'orario e gli appuntamenti dal medico. E se tocchi la scheda Nonni, in alto, vedi esattamente quello che vede lui. Buon lavoro!`;
 function viewFamiglia() {
   const f = S.fam, si = soloInfo(), late = S.meds.filter(m => medStatus(m).cls === 'late');
   const open = S.reqs.filter(r => r.status !== 'fatta'), admin = S.mem.role === 'admin';
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return dkey(d); });
   return `
   ${si && si.overdue ? `<div class="banner">Nessun "Sto bene" dopo le ${esc(si.due)}: prova a chiamare ${esc(f.nonno_name)}.</div>` : ''}
+  <div class="row guida"><div class="grow"><b>Come funziona ProntoNonni</b><br><span class="small">Una voce ti spiega tutto in due minuti.</span></div><button class="btn fill" data-guida="1" type="button">🔊 Ascolta</button><button class="btn" data-guidastop="1" type="button">Stop</button></div>
   <h1>${esc(f.nonno_name)}: come va oggi</h1>
   <p class="sub">${late.length ? `Attenzione: ${late.map(m => esc(m.name)).join(', ')} non ancora ${late.length > 1 ? 'prese' : 'presa'}.` : 'Nessuna medicina in ritardo.'}</p>
   <div class="stats"><div class="stat ${late.length ? 'alert' : ''}"><b>${S.meds.filter(m => takenToday(m.id)).length}/${S.meds.length}</b>medicine prese</div><div class="stat ${open.length ? 'alert' : ''}"><b>${open.length}</b>richieste aperte</div><div class="stat"><b>${S.appts[0] ? (relDay(S.appts[0].day) || new Date(S.appts[0].day + 'T12:00').getDate() + ' ' + MM[new Date(S.appts[0].day + 'T12:00').getMonth()]) : '—'}</b>${S.appts[0] ? esc(S.appts[0].title) : 'nessun appuntamento'}</div></div>
@@ -616,6 +618,8 @@ app.addEventListener('click', async e => {
     else if (d.ok) { await run(sb.from('checkins').insert({ family_id: fid() }), 'Grazie! La famiglia vede che stai bene.'); await refresh(); }
     else if (d.quick) addMsg(d.quick, 'nonno');
     else if (d.mic) micClick(d.mic);
+    else if (d.guida) { stopSpeak(); speak(GUIDA_FAM); }
+    else if (d.guidastop) stopSpeak();
     else if (d.lead) { await run(sb.from('leads').update({ contattato: d.leaddone !== '1' }).eq('id', d.lead)); await refresh(); }
     else if (d.paid) { ask('Pagamento ricevuto?', `<p style="margin:0">Confermi di aver ricevuto il bonifico di <b>${esc(d.name)}</b>? L'abbonamento si allunga di un anno.</p>`, 'Sì, segna pagato', async () => { const until = await run(sb.rpc('mark_paid', { p_family: d.paid })); await run(sb.from('messages').insert({ family_id: d.paid, author_id: S.user.id, author_name: 'DEXIA Service', kind: 'servizio', body: 'Grazie! Abbiamo ricevuto il pagamento: ProntoNonni è attivo fino al ' + until + '.' })); toast('Abbonamento attivo fino al ' + until + '.'); await refresh(); }); }
     else if (d.delacc) ask('Eliminare l\'account?', '<p style="margin:0">Il tuo account viene cancellato per sempre. Se nella famiglia non resta nessun altro, si cancellano anche medicine, messaggi, foto e richieste. Non si può annullare.</p>', 'Sì, elimina per sempre', async () => {
@@ -709,11 +713,12 @@ async function pickVoice() {
   } catch (e) {}
   return bestVoice;
 }
-let voiceAudio = null, cloudOff = false;
+let voiceAudio = null, cloudOff = false; const voiceCache = new Map();
 async function cloudVoice(t, done) {
   if (cloudOff) return false;
   try {
-    const { data, error } = await sb.functions.invoke('voce', { body: { text: t } });
+    const data0 = voiceCache.get(t); const { data, error } = data0 ? { data: data0 } : await sb.functions.invoke('voce', { body: { text: t } });
+    if (data && data.audio && t.length > 300) voiceCache.set(t, data);
     if (error || !data || !data.audio) { if (error && error.context && [404, 503].includes(error.context.status)) cloudOff = true; return false; }
     voiceAudio = new Audio('data:' + (data.type || 'audio/mpeg') + ';base64,' + data.audio);
     voiceAudio.onended = done; voiceAudio.onerror = done;

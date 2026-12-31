@@ -10,7 +10,7 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  const key = Deno.env.get('ELEVENLABS_API_KEY');
+  const key = Deno.env.get('ELEVENLABS_API_KEY') || Deno.env.get('elevenlabs_api_key');
   if (!key) return json({ error: 'voce non configurata' }, 503);
   let body: { text?: string } = {};
   try { body = await req.json(); } catch { return json({ error: 'richiesta non valida' }, 400); }

@@ -152,6 +152,8 @@ const NEEDS = [
   ['auto', "Lavaggio dell'auto", '<path d="M5 22l3-8h16l3 8v4H5z"/><circle cx="10" cy="26" r="2"/><circle cx="22" cy="26" r="2"/><path d="M11 4c-1.5 2-2 3-2 4a2 2 0 0 0 4 0c0-1-.5-2-2-4zM21 4c-1.5 2-2 3-2 4a2 2 0 0 0 4 0c0-1-.5-2-2-4z"/>'],
   ['trainer', 'Personal trainer', '<path d="M4 13v6M8 10v12M24 10v12M28 13v6M8 16h16"/>']
 ];
+// avvisa DEXIA Service via email (funzione 'avviso'); se non è configurata non succede niente
+const avvisaDexia = id => { try { sb.functions.invoke('avviso', { body: { id } }).catch(() => {}); } catch (e) {} };
 const needName = t => t === 'sos' ? 'Emergenza' : (NEEDS.find(n => n[0] === t) || [, 'Aiuto'])[1];
 const QUICK = ['Sto bene', 'Chiamami quando puoi', 'Ho preso le medicine', 'Grazie!', 'Ti voglio bene'];
 const ICAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13.5" r="3.8"/></svg>';
@@ -634,10 +636,10 @@ app.addEventListener('click', async e => {
     else if (d.ai) askAI(d.ai, d.ch || 'ai');
     else if (d.aireset) { const ch = CH[d.aireset] ? d.aireset : 'ai'; chats[ch] = []; try { localStorage.removeItem(CH[ch].store); } catch (e) {} render(); }
     else if (d.mailoff) { await run(sb.from('families').update({ mail_consent: false }).eq('id', fid()), 'Posta scollegata.'); await refresh(); }
-    else if (d.need) { const sv = (S.fam.auto_service || []).includes(d.need); ask(needName(d.need) + '?', `<p style="font-size:20px;margin:0">${sv ? 'Mando la richiesta al centro servizi DEXIA Service e avviso la famiglia.' : 'Mando la richiesta alla famiglia.'} Qualcuno ti chiamerà.</p>`, 'Sì, invia', async () => { await run(sb.from('requests').insert({ family_id: fid(), type: d.need, svc: sv ? 'richiesta' : null }), 'Richiesta inviata.'); await refresh(); }); }
+    else if (d.need) { const sv = (S.fam.auto_service || []).includes(d.need); ask(needName(d.need) + '?', `<p style="font-size:20px;margin:0">${sv ? 'Mando la richiesta al centro servizi DEXIA Service e avviso la famiglia.' : 'Mando la richiesta alla famiglia.'} Qualcuno ti chiamerà.</p>`, 'Sì, invia', async () => { const nr = await run(sb.from('requests').insert({ family_id: fid(), type: d.need, svc: sv ? 'richiesta' : null }).select('id').single(), 'Richiesta inviata.'); if (sv && nr) avvisaDexia(nr.id); await refresh(); }); }
     else if (b.id === 'sosBtn') { const sos = S.contacts.filter(c => c.sos); ask('Emergenza', `<div class="list"><a class="big sos" href="tel:112">Chiama il 112</a>${sos.map(c => `<a class="big" style="background:var(--sky)" href="${esc(telHref(c.phone))}">Chiama ${esc(c.name)}</a>`).join('')}</div>`, 'Avvisa anche la famiglia', async () => { await run(sb.from('requests').insert({ family_id: fid(), type: 'sos' })); await addMsg('Ho premuto il tasto Emergenza', 'nonno'); toast('Ho avvisato la famiglia.'); }); }
     else if (d.claim) { await run(sb.from('requests').update({ claimed_by: meName() }).eq('id', d.claim), 'Segnato: ci pensi tu.'); await refresh(); }
-    else if (d.svc) { await run(sb.from('requests').update({ svc: 'richiesta', claimed_by: null }).eq('id', d.svc), 'Affidata a DEXIA Service.'); await refresh(); }
+    else if (d.svc) { await run(sb.from('requests').update({ svc: 'richiesta', claimed_by: null }).eq('id', d.svc), 'Affidata a DEXIA Service.'); avvisaDexia(d.svc); await refresh(); }
     else if (d.done) { await run(sb.from('requests').update({ status: 'fatta' }).eq('id', d.done), 'Richiesta segnata come fatta.'); await refresh(); }
     else if (d.del) { ask('Eliminare?', '<p style="margin:0">Questa voce verrà eliminata.</p>', 'Sì, elimina', async () => { await run(sb.from(d.del).delete().eq('id', d.id), 'Eliminato.'); await refresh(); }); }
     else if (d.solooff) { await run(sb.from('families').update({ solo_on: false }).eq('id', fid()), 'Controllo disattivato.'); await refresh(); }

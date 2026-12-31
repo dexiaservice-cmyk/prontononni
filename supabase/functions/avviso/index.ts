@@ -22,6 +22,9 @@ Deno.serve(async (req) => {
   const { data: r } = await db.from('requests').select('id, type, svc, status, created_at, families(nonno_name, address, zone)').eq('id', body.id).maybeSingle();
   // solo richieste vere, affidate a DEXIA e ancora da confermare
   if (!r || r.svc !== 'richiesta' || r.status === 'fatta') return json({ ok: false });
+  // una sola email per richiesta (la chiamano sia il database sia le versioni vecchie dell'app)
+  const { data: preso } = await db.from('requests').update({ avvisato_at: new Date().toISOString() }).eq('id', r.id).is('avvisato_at', null).select('id');
+  if (!preso || !preso.length) return json({ ok: true, gia: true });
   const f: any = (r as any).families || {};
   const cosa = NEEDS[r.type] || 'Aiuto';
   const quando = new Date().toLocaleString('it-IT', { timeZone: 'Europe/Rome', dateStyle: 'short', timeStyle: 'short' });

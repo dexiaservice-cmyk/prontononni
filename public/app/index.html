@@ -48,6 +48,17 @@ h2{font-size:25px;line-height:1.15;margin:34px 0 12px}
 .now .t{font-size:clamp(56px,16vw,92px);font-weight:700;line-height:1}
 .now .m{font-size:26px;font-weight:700;line-height:1.2}
 .big{border:0;border-radius:20px;padding:18px 22px;font-size:23px;font-weight:700;min-height:70px;width:100%;background:#151515;color:#fff;text-decoration:none;display:flex;align-items:center;justify-content:center;gap:10px}
+.avcard{display:flex;flex-direction:column;align-items:center;text-align:center;background:#fff7d6;border-radius:24px;padding:14px 14px 4px;margin:14px 0 6px}
+.avcard .chat,.avcard .quick,.avcard form,.avcard .big{text-align:left;width:100%}
+.avatar{width:150px;height:150px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.avatar .open{transform-box:fill-box;transform-origin:center;transform:scaleY(0)}
+body.talking .avatar .open{animation:avtalk .18s infinite alternate}
+body.talking .avatar .smile{opacity:0}
+@keyframes avtalk{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+body.listening .avatar{filter:drop-shadow(0 0 14px #e53935)}
+.avatar .lid{transform-box:fill-box;transform-origin:center;transform:scaleY(0);animation:avblink 6s infinite}
+@keyframes avblink{0%,95%,100%{transform:scaleY(0)}97%{transform:scaleY(1)}}
+.avcard .avsay{font-size:15px;color:#6b5b2a;margin:4px 0 0}
 .big.mic svg{width:30px;height:30px}.big.mic.on{background:var(--sos)}.big:disabled{opacity:.5}
 .big.sos{background:var(--sos);font-size:27px;min-height:86px}
 .list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
@@ -367,6 +378,28 @@ function lgSection(sub) {
   return `<button class="lgbtn" data-lgtoggle="1" type="button" aria-expanded="${lgOpen}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 2c.5 3-1.2 4.9-2.7 6.6C7.8 10.3 6.5 12 6.5 14.5A5.5 5.5 0 0 0 12 20a5.5 5.5 0 0 0 5.5-5.5c0-2.2-1-3.8-2-5 .1 1.6-.5 2.8-1.6 3.3.4-3.6-.6-7.7-1.9-10.8zM12 18a2.5 2.5 0 0 1-2.5-2.5c0-1.4 1-2.2 1.9-3.2.3 1 1 1.6 1.8 1.9.8.4 1.3 1.1 1.3 2A2.5 2.5 0 0 1 12 18z"/></svg><span>Longevità</span><span class="chev" aria-hidden="true">${lgOpen ? '▲' : '▼'}</span></button>
   ${lgOpen ? `<p class="sub" style="margin-top:12px">${sub}</p>${aiBox('lg')}` : ''}`;
 }
+// l'assistente con una faccia: in cima alla schermata dei nonni; tocca la faccia e parla, lei risponde a voce muovendo la bocca
+const AVATAR = `<svg class="avatar" data-mic="ai" viewBox="0 0 200 200" role="button" aria-label="Tocca e parla con l'assistente">
+  <circle cx="100" cy="100" r="96" fill="#ffd54f"/>
+  <path d="M34 112c-6-46 24-80 66-80s72 34 66 80c-6-24-16-38-30-44-12 10-40 14-72 8-14 8-24 20-30 36z" fill="#9e9e9e"/>
+  <circle cx="100" cy="30" r="17" fill="#9e9e9e"/>
+  <ellipse cx="100" cy="112" rx="54" ry="60" fill="#f6c9a3"/>
+  <path d="M46 100c2-30 22-50 54-50s52 20 54 50c-10-18-26-28-54-28s-44 10-54 28z" fill="#bdbdbd"/>
+  <ellipse cx="44" cy="118" rx="8" ry="12" fill="#efb68e"/><ellipse cx="156" cy="118" rx="8" ry="12" fill="#efb68e"/>
+  <circle cx="78" cy="110" r="7" fill="#3e2723"/><circle cx="122" cy="110" r="7" fill="#3e2723"/>
+  <circle cx="80" cy="108" r="2.2" fill="#fff"/><circle cx="124" cy="108" r="2.2" fill="#fff"/>
+  <rect class="lid" x="69" y="101" width="18" height="18" rx="9" fill="#f6c9a3"/><rect class="lid" x="113" y="101" width="18" height="18" rx="9" fill="#f6c9a3"/>
+  <circle cx="78" cy="110" r="15" fill="none" stroke="#6d4c41" stroke-width="3"/><circle cx="122" cy="110" r="15" fill="none" stroke="#6d4c41" stroke-width="3"/>
+  <path d="M93 110h14" stroke="#6d4c41" stroke-width="3"/>
+  <path d="M66 92q12-8 24 0M110 92q12-8 24 0" stroke="#757575" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M100 116q-5 12 0 15" stroke="#d99a72" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="66" cy="134" r="9" fill="#f48fb1" opacity=".55"/><circle cx="134" cy="134" r="9" fill="#f48fb1" opacity=".55"/>
+  <path class="smile" d="M84 146q16 14 32 0" stroke="#8d3b3b" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <ellipse class="open" cx="100" cy="149" rx="13" ry="10" fill="#8d3b3b"/>
+</svg>`;
+function avatarCard() {
+  return `<section class="avcard">${AVATAR}<p class="avsay">${SR ? 'Tocca la faccia o il microfono e parla: ti rispondo a voce.' : 'Scrivimi qui sotto: ti rispondo.'}</p>${aiBox('ai')}</section>`;
+}
 function aiBox(ch = 'ai') {
   const c = CH[ch], list = chats[ch], b = chBusy[ch];
   return `<div class="chat" id="chat-${ch}">${list.length ? list.map(m => `<div class="bub ${m.role === 'user' ? 'me' : ''}"><small>${m.role === 'user' ? esc(short()) : c.who}</small>${esc(m.content || 'Sto pensando…')}</div>`).join('') : `<p class="small" style="margin:0">${esc(c.intro)}</p>`}</div>
@@ -433,6 +466,7 @@ function viewNonni() {
   const myReqs = S.reqs.filter(r => r.type !== 'sos' && (r.status !== 'fatta' || r.created_at.slice(0, 10) === dkey(now))).slice(0, 3);
   return `<h1>${saluto}, ${esc(short())}</h1>
   <p class="sub">${GIORNI[now.getDay()]} ${now.getDate()} ${MESI[now.getMonth()]} · ore ${hm(now)}</p>
+  ${avatarCard()}
   ${si && si.inWin ? `<section class="now blue"><div class="m">Tutto bene?</div><div>Tocca il tasto ogni tanto: così la famiglia sa che stai bene.${si.last ? ` Ultima volta alle ${esc(si.last)}.` : ''}</div><button class="big" data-ok="1" type="button">Sto bene</button></section>` : ''}
   ${next ? `<section class="now"><div>Prossima medicina</div><div class="t">${esc(t5(next.at_time))}</div><div class="m">${esc(next.name)} · ${esc(next.dose)}</div>${next.note ? `<div>${esc(next.note)}</div>` : ''}<button class="big" data-take="${esc(next.id)}" type="button">Ho preso la medicina</button></section>`
     : S.meds.length ? '<section class="now"><div class="m">Tutte le medicine di oggi sono state prese. Brava!</div></section>' : ''}
@@ -444,7 +478,6 @@ function viewNonni() {
   <h2>Messaggi della famiglia</h2>${chat(true, 8)}
   <div class="quick">${QUICK.map(q => `<button data-quick="${esc(q)}" type="button">${esc(q)}</button>`).join('')}</div>
   ${sendForm('msg-n', 'Scrivi un messaggio')}
-  <h2>Parla con l'assistente</h2>${aiBox()}
   <div style="margin-top:30px"></div>${lgSection('Alimentazione, integratori e movimento per vivere a lungo e bene.')}
   ${S.fam.mail_consent && S.mail.length ? `<h2>La tua posta</h2><ul class="list">${S.mail.slice(0, 3).map(m => mailItem(m, true)).join('')}</ul>` : ''}
   <h2>Ho bisogno di…</h2>
@@ -574,7 +607,7 @@ async function sendMedia(input) {
 }
 
 app.addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('button, svg[data-mic]'); if (!b) return; const d = b.dataset;
   try {
     if (d.view) { S.view = d.view; render(); window.scrollTo(0, 0); }
     else if (d.logout) { await sb.auth.signOut(); location.reload(); }
@@ -652,19 +685,21 @@ const WSR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR = NATIVE ? !!NSR() : !!WSR;
 let rec = null, dictOn = false, dictKey = null, dictBase = '', nText = '', nSubs = [];
 function micInput() { return document.querySelector(`[data-form="${dictKey}"] input[name=text]`) || null; }
-function micOn(key) { dictOn = true; document.querySelectorAll(`[data-mic="${key}"]`).forEach(x => x.classList.add('on')); }
+function micOn(key) { dictOn = true; document.body.classList.add('listening'); document.querySelectorAll(`[data-mic="${key}"]`).forEach(x => x.classList.add('on')); }
 function micDone() {
   // fine dell'ascolto: se è un canale dell'assistente, la domanda parte da sola e la risposta viene letta ad alta voce
   if (CH[dictKey]) { const ch = dictKey, el = micInput(); const t = el ? el.value.trim() : ''; if (t) { el.value = ''; setTimeout(() => askAI(t, ch, true), 0); } }
-  dictOn = false; document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on'));
+  dictOn = false; document.body.classList.remove('listening'); document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on'));
 }
 function speak(text) {
   const t = String(text || '').replace(/[*_#>`]/g, '').slice(0, 1500); if (!t) return;
   stopSpeak();
-  if (NTTS()) { NTTS().speak({ text: t, lang: 'it-IT', rate: 0.95, pitch: 1.0, volume: 1.0, category: 'playback' }).catch(() => {}); return; }
-  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {}
+  const done = () => document.body.classList.remove('talking');
+  document.body.classList.add('talking');
+  if (NTTS()) { NTTS().speak({ text: t, lang: 'it-IT', rate: 0.95, pitch: 1.0, volume: 1.0, category: 'playback' }).then(done, done); return; }
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; u.rate = 0.95; u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch (e) { done(); }
 }
-function stopSpeak() { try { if (NTTS()) NTTS().stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+function stopSpeak() { document.body.classList.remove('talking'); try { if (NTTS()) NTTS().stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
 function stopMic() {
   if (NATIVE) { const p = NSR(); if (p && dictOn) p.stop().catch(() => {}); return; }
   try { rec && rec.stop(); } catch (e) {}
@@ -682,7 +717,7 @@ async function nativeMic(key) {
     micOn(key);
     // si ferma da solo dopo una pausa; il tasto lo ferma prima
     await p.start({ language: 'it-IT', maxResults: 1, partialResults: true, popup: false, prompt: 'Parla pure' });
-  } catch (e) { dictOn = false; document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on')); toast('Il microfono non è disponibile.'); }
+  } catch (e) { dictOn = false; document.body.classList.remove('listening'); document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on')); toast('Il microfono non è disponibile.'); }
 }
 function micClick(key) {
   if (!SR) return toast('Usa il microfono della tastiera del telefono.');

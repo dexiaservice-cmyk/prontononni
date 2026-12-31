@@ -1,5 +1,5 @@
 // ProntoNonni – funzione "avviso": quando una richiesta va a DEXIA Service, manda un'email all'operatore.
-// Segreti su Supabase: RESEND_API_KEY (obbligatorio), AVVISO_EMAIL (facoltativo, destinatario; predefinito dexiaservice@gmail.com),
+// Segreti su Supabase: RESEND_API_KEY (obbligatorio), AVVISO_EMAIL (facoltativo, destinatario; predefinito prontodexia@gmail.com),
 // AVVISO_FROM (facoltativo, mittente; senza dominio verificato resta onboarding@resend.dev).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 const cors = {
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: Deno.env.get('AVVISO_FROM') || 'ProntoNonni <onboarding@resend.dev>',
-      to: [Deno.env.get('AVVISO_EMAIL') || 'dexiaservice@gmail.com'],
+      to: [Deno.env.get('AVVISO_EMAIL') || 'prontodexia@gmail.com'],
       subject: `ProntoNonni: ${f.nonno_name || 'un nonno'} chiede ${cosa.toLowerCase()}`,
       html,
     }),

@@ -31,6 +31,7 @@ h3{font-size:23px;line-height:1.2;margin:0}
 .tel{display:inline-flex;align-items:center;gap:8px;background:var(--sos);color:#fff;text-decoration:none;font-weight:700;font-size:22px;padding:8px 18px;border-radius:999px;white-space:nowrap}
 .tel:hover{background:#b82e1b;color:#fff}
 .tel svg{width:22px;height:22px}
+.tel .tl{display:flex;flex-direction:column;line-height:1.05}.tel .tl small{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.9}
 @media(max-width:1240px){.nav a:last-child{display:none}}
 @media(max-width:1120px){.nav{display:none}}
 @media(max-width:760px){.nav{display:none}.top .wrap{gap:10px}.tel{font-size:20px;padding:8px 14px}}

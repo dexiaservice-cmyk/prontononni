@@ -28,8 +28,8 @@ h3{font-size:23px;line-height:1.2;margin:0}
 .nav{display:flex;gap:20px;flex-wrap:wrap;font-weight:700}
 .nav a{color:var(--sunink);text-decoration:none;padding:10px 0}
 .top .btn{min-height:48px;padding:10px 20px;font-size:17px;border-radius:999px}
-.tel{display:inline-flex;align-items:center;gap:8px;background:var(--ink);color:#fff;text-decoration:none;font-weight:700;font-size:22px;padding:8px 18px;border-radius:999px;white-space:nowrap}
-.tel:hover{background:#333;color:#fff}
+.tel{display:inline-flex;align-items:center;gap:8px;background:var(--sos);color:#fff;text-decoration:none;font-weight:700;font-size:22px;padding:8px 18px;border-radius:999px;white-space:nowrap}
+.tel:hover{background:#b82e1b;color:#fff}
 .tel svg{width:22px;height:22px}
 @media(max-width:1240px){.nav a:last-child{display:none}}
 @media(max-width:1120px){.nav{display:none}}

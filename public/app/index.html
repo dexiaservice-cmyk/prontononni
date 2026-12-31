@@ -709,16 +709,29 @@ async function pickVoice() {
   } catch (e) {}
   return bestVoice;
 }
+let voiceAudio = null, cloudOff = false;
+async function cloudVoice(t, done) {
+  if (cloudOff) return false;
+  try {
+    const { data, error } = await sb.functions.invoke('voce', { body: { text: t } });
+    if (error || !data || !data.audio) { if (error && error.context && [404, 503].includes(error.context.status)) cloudOff = true; return false; }
+    voiceAudio = new Audio('data:' + (data.type || 'audio/mpeg') + ';base64,' + data.audio);
+    voiceAudio.onended = done; voiceAudio.onerror = done;
+    await voiceAudio.play(); return true;
+  } catch (e) { return false; }
+}
 async function speak(text) {
   const t = String(text || '').replace(/[*_#>`]/g, '').slice(0, 1500); if (!t) return;
   stopSpeak();
   const done = () => document.body.classList.remove('talking');
   document.body.classList.add('talking');
+  // prima la voce naturale da internet; se non c'è, quella del telefono
+  if (await cloudVoice(t, done)) return;
   const v = await pickVoice();
   if (NTTS()) { const o = { text: t, lang: 'it-IT', rate: 0.9, pitch: 1.0, volume: 1.0, category: 'playback' }; if (v !== null && v !== undefined) o.voice = v; NTTS().speak(o).then(done, done); return; }
   try { const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; u.rate = 0.92; if (v) u.voice = v; u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch (e) { done(); }
 }
-function stopSpeak() { document.body.classList.remove('talking'); try { if (NTTS()) NTTS().stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+function stopSpeak() { document.body.classList.remove('talking'); try { if (voiceAudio) { voiceAudio.pause(); voiceAudio = null; } } catch (e) {} try { if (NTTS()) NTTS().stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
 function stopMic() {
   if (NATIVE) { const p = NSR(); if (p && dictOn) p.stop().catch(() => {}); return; }
   try { rec && rec.stop(); } catch (e) {}

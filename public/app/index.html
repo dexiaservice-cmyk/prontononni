@@ -375,7 +375,7 @@ function aiBox(ch = 'ai') {
   <form class="send" data-form="${ch}"><input name="text" aria-label="${esc(c.ph)}" placeholder="${esc(c.ph)}" autocomplete="off"><button type="submit"${b ? ' disabled' : ''}>Chiedi</button></form>
   ${list.length && !b ? `<p><button class="btn" data-aireset="${ch}" type="button">Ricomincia da capo</button></p>` : ''}`;
 }
-async function askAI(text, ch = 'ai') {
+async function askAI(text, ch = 'ai', byVoice = false) {
   if (chBusy[ch] || !text) return;
   const list = chats[ch];
   list.push({ role: 'user', content: text.slice(0, 1000) }); list.push({ role: 'assistant', content: '' }); chBusy[ch] = true; render(); scrollAI(ch);
@@ -384,6 +384,7 @@ async function askAI(text, ch = 'ai') {
   list[list.length - 1].content = r.text || r.error || 'Non sono riuscito a rispondere. Riprova tra poco.';
   chBusy[ch] = false; try { localStorage.setItem(CH[ch].store, JSON.stringify(list.slice(-40))); } catch (e) {}
   render(); scrollAI(ch); refresh();
+  if (byVoice && r.text) speak(r.text);
 }
 async function callFn(body) {
   if (IOS) body.app = 'ios';
@@ -643,21 +644,56 @@ app.addEventListener('submit', async e => {
 });
 document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { S.view = b.dataset.view; render(); window.scrollTo(0, 0); } });
 
-/* ---------- microfono (dettatura del browser) ---------- */
-// nell'app nativa il riconoscimento vocale del browser non funziona: si usa il microfono della tastiera
-const SR = NATIVE ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
-let rec = null, dictOn = false, dictKey = null, dictBase = '';
+/* ---------- microfono e voce: il nonno parla, l'assistente risponde a voce ---------- */
+// sul sito: riconoscimento vocale del browser; nell'app iPhone/Android: plugin nativi
+const NSR = () => NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition;
+const NTTS = () => NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
+const WSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SR = NATIVE ? !!NSR() : !!WSR;
+let rec = null, dictOn = false, dictKey = null, dictBase = '', nText = '', nSubs = [];
 function micInput() { return document.querySelector(`[data-form="${dictKey}"] input[name=text]`) || null; }
-function stopMic() { try { rec && rec.stop(); } catch (e) {} }
+function micOn(key) { dictOn = true; document.querySelectorAll(`[data-mic="${key}"]`).forEach(x => x.classList.add('on')); }
+function micDone() {
+  // fine dell'ascolto: se è un canale dell'assistente, la domanda parte da sola e la risposta viene letta ad alta voce
+  if (CH[dictKey]) { const ch = dictKey, el = micInput(); const t = el ? el.value.trim() : ''; if (t) { el.value = ''; setTimeout(() => askAI(t, ch, true), 0); } }
+  dictOn = false; document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on'));
+}
+function speak(text) {
+  const t = String(text || '').replace(/[*_#>`]/g, '').slice(0, 1500); if (!t) return;
+  stopSpeak();
+  if (NTTS()) { NTTS().speak({ text: t, lang: 'it-IT', rate: 0.95, pitch: 1.0, volume: 1.0, category: 'playback' }).catch(() => {}); return; }
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; u.rate = 0.95; speechSynthesis.speak(u); } catch (e) {}
+}
+function stopSpeak() { try { if (NTTS()) NTTS().stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+function stopMic() {
+  if (NATIVE) { const p = NSR(); if (p && dictOn) p.stop().catch(() => {}); return; }
+  try { rec && rec.stop(); } catch (e) {}
+}
+async function nativeMic(key) {
+  const p = NSR();
+  try {
+    const av = await p.available(); if (!av || !av.available) return toast('Il riconoscimento vocale non è disponibile su questo telefono.');
+    let perm = await p.checkPermissions(); if (perm.speechRecognition !== 'granted') perm = await p.requestPermissions();
+    if (perm.speechRecognition !== 'granted') return toast('Per parlare con l\'assistente, consenti il microfono nelle Impostazioni del telefono.');
+    stopSpeak(); dictKey = key; const i = micInput(); dictBase = i ? i.value : ''; nText = '';
+    nSubs.forEach(h => h.remove && h.remove()); nSubs = [];
+    nSubs.push(await p.addListener('partialResults', d => { nText = (d.matches && d.matches[0]) || nText; const el = micInput(); if (el) el.value = (dictBase + ' ' + nText).replace(/\s+/g, ' ').trim(); }));
+    nSubs.push(await p.addListener('listeningState', d => { if (d.status === 'stopped' && dictOn) micDone(); }));
+    micOn(key);
+    // si ferma da solo dopo una pausa; il tasto lo ferma prima
+    await p.start({ language: 'it-IT', maxResults: 1, partialResults: true, popup: false, prompt: 'Parla pure' });
+  } catch (e) { dictOn = false; document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on')); toast('Il microfono non è disponibile.'); }
+}
 function micClick(key) {
   if (!SR) return toast('Usa il microfono della tastiera del telefono.');
   if (dictOn) return stopMic();
-  dictKey = key; const i = micInput(); dictBase = i ? i.value : '';
-  rec = new SR(); rec.lang = 'it-IT'; rec.interimResults = true; rec.continuous = true;
+  if (NATIVE) return nativeMic(key);
+  stopSpeak(); dictKey = key; const i = micInput(); dictBase = i ? i.value : '';
+  rec = new WSR(); rec.lang = 'it-IT'; rec.interimResults = true; rec.continuous = true;
   rec.onresult = ev => { let fin = '', tmp = ''; for (const r of ev.results) (r.isFinal ? (fin += r[0].transcript) : (tmp += r[0].transcript)); const el = micInput(); if (el) el.value = (dictBase + ' ' + fin + ' ' + tmp).replace(/\s+/g, ' ').trim(); };
-  rec.onend = () => { if (CH[dictKey]) { const ch = dictKey, el = micInput(); const t = el ? el.value.trim() : ''; if (t) { el.value = ''; setTimeout(() => askAI(t, ch), 0); } } dictOn = false; document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on')); };
+  rec.onend = micDone;
   rec.onerror = () => toast('Il microfono non è disponibile.');
-  try { rec.start(); dictOn = true; document.querySelectorAll(`[data-mic="${key}"]`).forEach(x => x.classList.add('on')); } catch (e) { toast('Il microfono non è disponibile.'); }
+  try { rec.start(); micOn(key); } catch (e) { toast('Il microfono non è disponibile.'); }
 }
 
 /* ---------- avvio ---------- */

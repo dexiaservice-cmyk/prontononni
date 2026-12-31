@@ -7,7 +7,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>ProntoNonni usa le foto per mandarle alla famiglia.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>ProntoNonni usa il microfono per registrare i video da mandare alla famiglia.</string>
+	<string>ProntoNonni usa il microfono per i messaggi vocali alla famiglia e per parlare con l'assistente.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>ProntoNonni trasforma in testo quello che dici all'assistente, così ti può rispondere.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>it</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

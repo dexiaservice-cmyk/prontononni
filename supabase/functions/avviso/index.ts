@@ -13,7 +13,7 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&am
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  const key = Deno.env.get('RESEND_API_KEY') || Deno.env.get('resend_api_key');
+  const key = Deno.env.get('RESEND_API_KEY') || Deno.env.get('resend_API_KEY') || Deno.env.get('resend_api_key');
   if (!key) return json({ error: 'avviso non configurato' }, 503);
   let body: { id?: string } = {};
   try { body = await req.json(); } catch { return json({ error: 'richiesta non valida' }, 400); }

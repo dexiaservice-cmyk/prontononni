@@ -16,7 +16,7 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: 'richiesta non valida' }, 400); }
   const text = String(body.text || '').replace(/[*_#>`]/g, '').trim().slice(0, 1200);
   if (!text) return json({ error: 'testo vuoto' }, 400);
-  const voice = Deno.env.get('ELEVENLABS_VOICE_ID') || 'EXAVITQu4vr4xnSDxMaL';
+  const voice = Deno.env.get('ELEVENLABS_VOICE_ID') || 'zFA34HbdHBvF8WhlSusK' // Nora (italiano);
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },

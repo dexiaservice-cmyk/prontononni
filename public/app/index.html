@@ -342,7 +342,8 @@ const short = () => (S.fam ? S.fam.nonno_name : '').replace(/^nonn[oa]\s+/i, '')
 let loginAs = '';
 function viewLogin() {
   const big = (k, ico, t, sub) => `<button class="big who${loginAs === k ? ' on' : ''}" data-loginas="${k}" type="button" aria-expanded="${loginAs === k}"><span class="ico" aria-hidden="true">${ico}</span><span><b>${t}</b><small>${sub}</small></span></button>`;
-  return `<div class="card"><h1>Benvenuti in ProntoNonni</h1><p class="sub">Chi sta usando questo telefono?</p>
+  return `<div class="card"><h1>Benvenuti in ProntoNonni</h1><div class="row guida"><div class="grow"><b>Servono due telefoni</b><br><span class="small">Uno per la nonna, uno per la famiglia. Ascolta come si inizia.</span></div><button class="btn fill" data-guida="start" type="button">🔊 Ascolta</button><button class="btn" data-guidastop="1" type="button">Stop</button></div>
+  <p class="sub">Chi sta usando questo telefono?</p>
   <div class="whogrid">${big('nonni', '👵', 'Nonni', 'Entro con il codice della famiglia')}${big('famiglia', '👨‍👩‍👧', 'Famiglia', 'Figli, nipoti e chi aiuta')}</div>
   ${loginAs === 'nonni' ? `<h2>Telefono dei nonni</h2><p class="small" style="margin:0">Inserisci il codice che un familiare ha creato nell'app.</p>
   <form data-form="nonnocode" class="add" style="grid-template-columns:1fr"><label>Codice<input name="code" required autocomplete="off" style="font-size:28px;letter-spacing:.1em;text-transform:uppercase"></label><button class="btn fill" type="submit">Entra</button></form></div>` : ''}
@@ -495,6 +496,7 @@ function apptRow(a, fam) {
 }
 
 /* ---------- vista famiglia ---------- */
+const GUIDA_START = `Benvenuti in ProntoNonni! Per usare questa app servono due telefoni: uno va alla nonna, o al nonno, e uno resta alla famiglia. Si comincia dal telefono della famiglia: toccate Famiglia, create il vostro account e poi la famiglia. L'app vi darà un codice. Poi prendete il telefono della nonna, scaricate la stessa app, toccate Nonni e scrivete quel codice. Da quel momento la nonna vede solo la sua schermata, semplice e con i pulsanti grandi: Sto bene, le medicine, la richiesta di aiuto. E può parlare con l'assistente toccando il viso della nonnina. Voi dal vostro telefono vedete tutto: se ha preso le medicine, se ha bisogno di qualcosa, e potete scrivervi. Iniziamo!`;
 const GUIDA_FAM = `Benvenuto in ProntoNonni! Ti spiego in due minuti come funziona. Il nonno, o la nonna, usa il suo telefono con una schermata semplice: grandi pulsanti per dire Sto bene, per chiedere aiuto e per segnare le medicine prese. Può anche toccare il viso della nonnina in alto e parlare: l'assistente gli risponde a voce. Tu, qui nella parte Famiglia, vedi tutto da casa tua. In alto trovi come va oggi: le medicine prese, le richieste aperte e il prossimo appuntamento. Se il nonno non preme Sto bene entro l'orario stabilito, compare un avviso rosso: è il momento di chiamarlo. Nei Messaggi potete scrivervi. Nelle Richieste di aiuto vedi cosa gli serve: puoi rispondere Ci penso io, oppure affidarla a DEXIA Service. Più sotto aggiungi le medicine con l'orario e gli appuntamenti dal medico. E se tocchi la scheda Nonni, in alto, vedi esattamente quello che vede lui. Buon lavoro!`;
 function viewFamiglia() {
   const f = S.fam, si = soloInfo(), late = S.meds.filter(m => medStatus(m).cls === 'late');
@@ -618,7 +620,7 @@ app.addEventListener('click', async e => {
     else if (d.ok) { await run(sb.from('checkins').insert({ family_id: fid() }), 'Grazie! La famiglia vede che stai bene.'); await refresh(); }
     else if (d.quick) addMsg(d.quick, 'nonno');
     else if (d.mic) micClick(d.mic);
-    else if (d.guida) { stopSpeak(); speak(GUIDA_FAM); }
+    else if (d.guida) { stopSpeak(); speak(d.guida === 'start' ? GUIDA_START : GUIDA_FAM); }
     else if (d.guidastop) stopSpeak();
     else if (d.lead) { await run(sb.from('leads').update({ contattato: d.leaddone !== '1' }).eq('id', d.lead)); await refresh(); }
     else if (d.paid) { ask('Pagamento ricevuto?', `<p style="margin:0">Confermi di aver ricevuto il bonifico di <b>${esc(d.name)}</b>? L'abbonamento si allunga di un anno.</p>`, 'Sì, segna pagato', async () => { const until = await run(sb.rpc('mark_paid', { p_family: d.paid })); await run(sb.from('messages').insert({ family_id: d.paid, author_id: S.user.id, author_name: 'DEXIA Service', kind: 'servizio', body: 'Grazie! Abbiamo ricevuto il pagamento: ProntoNonni è attivo fino al ' + until + '.' })); toast('Abbonamento attivo fino al ' + until + '.'); await refresh(); }); }

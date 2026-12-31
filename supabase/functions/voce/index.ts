@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voice}?output_format=mp3_44100_64`, {
     method: 'POST',
     headers: { 'xi-api-key': key, 'content-type': 'application/json', accept: 'audio/mpeg' },
-    body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', language_code: 'it', voice_settings: { stability: 0.55, similarity_boost: 0.8, style: 0.25, use_speaker_boost: true, speed: 0.92 } }),
+    body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.55, similarity_boost: 0.8, style: 0.25, use_speaker_boost: true, speed: 0.92 } }),
   });
   if (!r.ok) { console.error('ElevenLabs', r.status, (await r.text()).slice(0, 300)); return json({ error: 'voce non disponibile' }, 502); }
   const buf = new Uint8Array(await r.arrayBuffer());

@@ -683,7 +683,7 @@ const NSR = () => NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins
 const NTTS = () => NATIVE && window.Capacitor.Plugins && window.Capacitor.Plugins.TextToSpeech;
 const WSR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const SR = NATIVE ? !!NSR() : !!WSR;
-let rec = null, dictOn = false, dictKey = null, dictBase = '', nText = '', nSubs = [];
+let rec = null, dictOn = false, dictKey = null, dictBase = '', nText = '', nSubs = [], nTimer = null;
 function micInput() { return document.querySelector(`[data-form="${dictKey}"] input[name=text]`) || null; }
 function micOn(key) { dictOn = true; document.body.classList.add('listening'); document.querySelectorAll(`[data-mic="${key}"]`).forEach(x => x.classList.add('on')); }
 function micDone() {
@@ -691,13 +691,32 @@ function micDone() {
   if (CH[dictKey]) { const ch = dictKey, el = micInput(); const t = el ? el.value.trim() : ''; if (t) { el.value = ''; setTimeout(() => askAI(t, ch, true), 0); } }
   dictOn = false; document.body.classList.remove('listening'); document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on'));
 }
-function speak(text) {
+// voce: la più naturale tra quelle italiane installate (Premium / Migliorata / Siri prima delle altre)
+let bestVoice = null, bestVoiceDone = false;
+const voiceScore = n => { n = (n || '').toLowerCase(); return (/premium/.test(n) ? 40 : 0) + (/enhanced|migliorat|natural|neural/.test(n) ? 30 : 0) + (/siri/.test(n) ? 25 : 0) + (/google/.test(n) ? 15 : 0) + (/federica|alice|elsa|paola|emma|isabella/.test(n) ? 5 : 0) + (/compact|eloquence|grandma|nonna|rocko|shelley|flo|reed|sandy|grandpa/.test(n) ? -50 : 0); };
+async function pickVoice() {
+  if (bestVoiceDone) return bestVoice; bestVoiceDone = true;
+  try {
+    if (NTTS()) {
+      const r = await NTTS().getSupportedVoices(); const vs = (r && r.voices) || [];
+      let best = -1, sc = -999; vs.forEach((v, i) => { if (!/^it/i.test(v.lang || '')) return; const x = voiceScore(v.name + ' ' + (v.voiceURI || '')); if (x > sc) { sc = x; best = i; } });
+      bestVoice = best >= 0 ? best : null;
+    } else if (window.speechSynthesis) {
+      const vs = speechSynthesis.getVoices().filter(v => /^it/i.test(v.lang));
+      vs.sort((a, b) => voiceScore(b.name + ' ' + b.voiceURI) - voiceScore(a.name + ' ' + a.voiceURI)); bestVoice = vs[0] || null;
+      if (!vs.length) bestVoiceDone = false;
+    }
+  } catch (e) {}
+  return bestVoice;
+}
+async function speak(text) {
   const t = String(text || '').replace(/[*_#>`]/g, '').slice(0, 1500); if (!t) return;
   stopSpeak();
   const done = () => document.body.classList.remove('talking');
   document.body.classList.add('talking');
-  if (NTTS()) { NTTS().speak({ text: t, lang: 'it-IT', rate: 0.95, pitch: 1.0, volume: 1.0, category: 'playback' }).then(done, done); return; }
-  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; u.rate = 0.95; u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch (e) { done(); }
+  const v = await pickVoice();
+  if (NTTS()) { const o = { text: t, lang: 'it-IT', rate: 0.9, pitch: 1.0, volume: 1.0, category: 'playback' }; if (v !== null && v !== undefined) o.voice = v; NTTS().speak(o).then(done, done); return; }
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; u.rate = 0.92; if (v) u.voice = v; u.onend = done; u.onerror = done; speechSynthesis.speak(u); } catch (e) { done(); }
 }
 function stopSpeak() { document.body.classList.remove('talking'); try { if (NTTS()) NTTS().stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
 function stopMic() {
@@ -712,10 +731,11 @@ async function nativeMic(key) {
     if (perm.speechRecognition !== 'granted') return toast('Per parlare con l\'assistente, consenti il microfono nelle Impostazioni del telefono.');
     stopSpeak(); dictKey = key; const i = micInput(); dictBase = i ? i.value : ''; nText = '';
     nSubs.forEach(h => h.remove && h.remove()); nSubs = [];
-    nSubs.push(await p.addListener('partialResults', d => { nText = (d.matches && d.matches[0]) || nText; const el = micInput(); if (el) el.value = (dictBase + ' ' + nText).replace(/\s+/g, ' ').trim(); }));
-    nSubs.push(await p.addListener('listeningState', d => { if (d.status === 'stopped' && dictOn) micDone(); }));
-    micOn(key);
-    // si ferma da solo dopo una pausa; il tasto lo ferma prima
+    // si ferma da solo: 1,8 secondi di silenzio dopo che hai parlato, o 8 secondi se non dici niente
+    const arm = ms => { clearTimeout(nTimer); nTimer = setTimeout(() => { if (dictOn) p.stop().catch(() => {}); }, ms); };
+    nSubs.push(await p.addListener('partialResults', d => { nText = (d.matches && d.matches[0]) || nText; const el = micInput(); if (el) el.value = (dictBase + ' ' + nText).replace(/\s+/g, ' ').trim(); arm(1800); }));
+    nSubs.push(await p.addListener('listeningState', d => { if (d.status === 'stopped' && dictOn) { clearTimeout(nTimer); micDone(); } }));
+    micOn(key); arm(8000);
     await p.start({ language: 'it-IT', maxResults: 1, partialResults: true, popup: false, prompt: 'Parla pure' });
   } catch (e) { dictOn = false; document.body.classList.remove('listening'); document.querySelectorAll('[data-mic]').forEach(x => x.classList.remove('on')); toast('Il microfono non è disponibile.'); }
 }
@@ -724,7 +744,7 @@ function micClick(key) {
   if (dictOn) return stopMic();
   if (NATIVE) return nativeMic(key);
   stopSpeak(); dictKey = key; const i = micInput(); dictBase = i ? i.value : '';
-  rec = new WSR(); rec.lang = 'it-IT'; rec.interimResults = true; rec.continuous = true;
+  rec = new WSR(); rec.lang = 'it-IT'; rec.interimResults = true; rec.continuous = false;
   rec.onresult = ev => { let fin = '', tmp = ''; for (const r of ev.results) (r.isFinal ? (fin += r[0].transcript) : (tmp += r[0].transcript)); const el = micInput(); if (el) el.value = (dictBase + ' ' + fin + ' ' + tmp).replace(/\s+/g, ' ').trim(); };
   rec.onend = micDone;
   rec.onerror = () => toast('Il microfono non è disponibile.');

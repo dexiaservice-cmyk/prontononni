@@ -57,9 +57,12 @@ body.talking .avatar .open{animation:avtalk .18s infinite alternate}
 body.talking .avatar .smile{opacity:0}
 @keyframes avtalk{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
 body.listening .avatar{filter:drop-shadow(0 0 14px #e53935)}
-.avatar.photo{border-radius:50%;object-fit:cover;border:5px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:box-shadow .2s}
+.avatar.photo{display:inline-block;position:relative;overflow:hidden;border-radius:50%;border:5px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:box-shadow .2s}
 body.talking .avatar.photo{animation:avpulse 1.2s ease-in-out infinite;box-shadow:0 0 0 6px #ffcf33,0 4px 14px rgba(0,0,0,.18)}
 body.listening .avatar.photo{box-shadow:0 0 0 6px #e53935}
+.avatar.photo img,.avatar.photo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.avatar.photo video{opacity:0;transition:opacity .15s}
+body.talking .avatar.photo video{opacity:1}
 @keyframes avpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
 .avatar .lid{transform-box:fill-box;transform-origin:center;transform:scaleY(0);animation:avblink 6s infinite}
 @keyframes avblink{0%,95%,100%{transform:scaleY(0)}97%{transform:scaleY(1)}}
@@ -386,7 +389,9 @@ function lgSection(sub) {
   ${lgOpen ? `<p class="sub" style="margin-top:12px">${sub}</p>${aiBox('lg')}` : ''}`;
 }
 // l'assistente con una faccia: in cima alla schermata dei nonni; tocca la faccia e parla, lei risponde a voce muovendo la bocca
-const AVATAR = `<img class="avatar photo" data-mic="ai" src="/app/margot.jpg" alt="" role="button" aria-label="Tocca e parla con l'assistente" draggable="false">`;
+const AVATAR = `<span class="avatar photo" data-mic="ai" role="button" aria-label="Tocca e parla con l'assistente"><img src="/app/margot.jpg" alt="" draggable="false"><video src="/app/margot-parla.mp4" muted loop playsinline preload="auto" aria-hidden="true"></video></span>`;
+// Margot muove la bocca mentre l'assistente parla
+new MutationObserver(() => { const on = document.body.classList.contains('talking'); document.querySelectorAll('.avatar.photo video').forEach(v => { try { if (on) { v.play().catch(() => {}); } else { v.pause(); v.currentTime = 0; } } catch (e) {} }); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 function avatarCard() {
   return `<section class="avcard">${AVATAR}<p class="avsay">${SR ? 'Tocca la faccia o il microfono e parla: ti rispondo a voce.' : 'Scrivimi qui sotto: ti rispondo.'}</p>${aiBox('ai')}</section>`;
 }

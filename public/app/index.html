@@ -375,7 +375,7 @@ function viewOnboard() {
 /* ---------- assistente e posta ---------- */
 const CH = {
   ai: { store: 'pn-ai', mode: null, quick: ['Che medicine devo prendere oggi?', 'Quando è la prossima visita?', 'Raccontami una storia', 'Facciamo un gioco di parole'],
-        intro: 'Fammi una domanda, a voce o scrivendo. Sono un assistente, non una persona.', ph: "Scrivi all'assistente", who: 'Assistente' },
+        intro: "Ciao, sono Margot! Fammi una domanda, a voce o scrivendo. Sono un'assistente virtuale, non una persona vera.", ph: 'Scrivi a Margot', who: 'Margot' },
   lg: { store: 'pn-lg', mode: 'longevita', quick: ['Cosa mangiare per vivere a lungo e bene?', 'Mi servono integratori?', 'Che sport posso fare alla mia età?', 'Come evitare le cadute?', 'Quanta acqua devo bere?'],
         intro: "Chiedi tutto su alimentazione, integratori e movimento per vivere a lungo e in salute. Sono informazioni generali: per la tua salute decide sempre il medico.", ph: 'Chiedi sulla longevità', who: 'Longevità' },
 };
@@ -389,11 +389,11 @@ function lgSection(sub) {
   ${lgOpen ? `<p class="sub" style="margin-top:12px">${sub}</p>${aiBox('lg')}` : ''}`;
 }
 // l'assistente con una faccia: in cima alla schermata dei nonni; tocca la faccia e parla, lei risponde a voce muovendo la bocca
-const AVATAR = `<span class="avatar photo" data-mic="ai" role="button" aria-label="Tocca e parla con l'assistente"><img src="/app/margot.jpg" alt="" draggable="false"><video src="/app/margot-parla.mp4" muted loop playsinline preload="auto" aria-hidden="true"></video></span>`;
+const AVATAR = `<span class="avatar photo" data-mic="ai" role="button" aria-label="Tocca e parla con Margot"><img src="/app/margot.jpg" alt="" draggable="false"><video src="/app/margot-parla.mp4" muted loop playsinline preload="auto" aria-hidden="true"></video></span>`;
 // Margot muove la bocca mentre l'assistente parla
 new MutationObserver(() => { const on = document.body.classList.contains('talking'); document.querySelectorAll('.avatar.photo video').forEach(v => { try { if (on) { v.play().catch(() => {}); } else { v.pause(); v.currentTime = 0; } } catch (e) {} }); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 function avatarCard() {
-  return `<section class="avcard">${AVATAR}<p class="avsay">${SR ? 'Tocca la faccia o il microfono e parla: ti rispondo a voce.' : 'Scrivimi qui sotto: ti rispondo.'}</p>${aiBox('ai')}</section>`;
+  return `<section class="avcard">${AVATAR}<p class="avsay">${SR ? '<b>Margot</b> · Tocca la mia foto o il microfono e parla: ti rispondo a voce.' : '<b>Margot</b> · Scrivimi qui sotto: ti rispondo.'}</p>${aiBox('ai')}</section>`;
 }
 function aiBox(ch = 'ai') {
   const c = CH[ch], list = chats[ch], b = chBusy[ch];
@@ -490,8 +490,8 @@ function apptRow(a, fam) {
 }
 
 /* ---------- vista famiglia ---------- */
-const GUIDA_START = `Benvenuti in ProntoNonni! Per usare questa app servono due telefoni: uno va alla nonna, o al nonno, e uno resta alla famiglia. Si comincia dal telefono della famiglia: toccate Famiglia, create il vostro account e poi la famiglia. L'app vi darà un codice. Poi prendete il telefono della nonna, scaricate la stessa app, toccate Nonni e scrivete quel codice. Da quel momento la nonna vede solo la sua schermata, semplice e con i pulsanti grandi: Sto bene, le medicine, la richiesta di aiuto. E può parlare con l'assistente toccando la foto di Margot in alto. Voi dal vostro telefono vedete tutto: se ha preso le medicine, se ha bisogno di qualcosa, e potete scrivervi. Iniziamo!`;
-const GUIDA_FAM = `Benvenuto in ProntoNonni! Ti spiego in due minuti come funziona. Il nonno, o la nonna, usa il suo telefono con una schermata semplice: grandi pulsanti per dire Sto bene, per chiedere aiuto e per segnare le medicine prese. Può anche toccare la foto di Margot in alto e parlare: l'assistente gli risponde a voce. Tu, qui nella parte Famiglia, vedi tutto da casa tua. In alto trovi come va oggi: le medicine prese, le richieste aperte e il prossimo appuntamento. Se il nonno non preme Sto bene entro l'orario stabilito, compare un avviso rosso: è il momento di chiamarlo. Nei Messaggi potete scrivervi. Nelle Richieste di aiuto vedi cosa gli serve: puoi rispondere Ci penso io, oppure affidarla a DEXIA Service. Più sotto aggiungi le medicine con l'orario e gli appuntamenti dal medico. E se tocchi la scheda Nonni, in alto, vedi esattamente quello che vede lui. Buon lavoro!`;
+const GUIDA_START = `Benvenuti in ProntoNonni! Per usare questa app servono due telefoni: uno va alla nonna, o al nonno, e uno resta alla famiglia. Si comincia dal telefono della famiglia: toccate Famiglia, create il vostro account e poi la famiglia. L'app vi darà un codice. Poi prendete il telefono della nonna, scaricate la stessa app, toccate Nonni e scrivete quel codice. Da quel momento la nonna vede solo la sua schermata, semplice e con i pulsanti grandi: Sto bene, le medicine, la richiesta di aiuto. E può parlare con Margot, l'assistente, toccando la sua foto in alto. Voi dal vostro telefono vedete tutto: se ha preso le medicine, se ha bisogno di qualcosa, e potete scrivervi. Iniziamo!`;
+const GUIDA_FAM = `Benvenuto in ProntoNonni! Ti spiego in due minuti come funziona. Il nonno, o la nonna, usa il suo telefono con una schermata semplice: grandi pulsanti per dire Sto bene, per chiedere aiuto e per segnare le medicine prese. Può anche toccare la foto di Margot in alto e parlarle: Margot, l'assistente, gli risponde a voce. Tu, qui nella parte Famiglia, vedi tutto da casa tua. In alto trovi come va oggi: le medicine prese, le richieste aperte e il prossimo appuntamento. Se il nonno non preme Sto bene entro l'orario stabilito, compare un avviso rosso: è il momento di chiamarlo. Nei Messaggi potete scrivervi. Nelle Richieste di aiuto vedi cosa gli serve: puoi rispondere Ci penso io, oppure affidarla a DEXIA Service. Più sotto aggiungi le medicine con l'orario e gli appuntamenti dal medico. E se tocchi la scheda Nonni, in alto, vedi esattamente quello che vede lui. Buon lavoro!`;
 function viewFamiglia() {
   const f = S.fam, si = soloInfo(), late = S.meds.filter(m => medStatus(m).cls === 'late');
   const open = S.reqs.filter(r => r.status !== 'fatta'), admin = S.mem.role === 'admin';
@@ -742,7 +742,7 @@ async function nativeMic(key) {
   try {
     const av = await p.available(); if (!av || !av.available) return toast('Il riconoscimento vocale non è disponibile su questo telefono.');
     let perm = await p.checkPermissions(); if (perm.speechRecognition !== 'granted') perm = await p.requestPermissions();
-    if (perm.speechRecognition !== 'granted') return toast('Per parlare con l\'assistente, consenti il microfono nelle Impostazioni del telefono.');
+    if (perm.speechRecognition !== 'granted') return toast('Per parlare con Margot, consenti il microfono nelle Impostazioni del telefono.');
     stopSpeak(); dictKey = key; const i = micInput(); dictBase = i ? i.value : ''; nText = '';
     nSubs.forEach(h => h.remove && h.remove()); nSubs = [];
     // si ferma da solo: 1,8 secondi di silenzio dopo che hai parlato, o 8 secondi se non dici niente

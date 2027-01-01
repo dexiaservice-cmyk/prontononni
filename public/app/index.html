@@ -348,7 +348,7 @@ const short = () => (S.fam ? S.fam.nonno_name : '').replace(/^nonn[oa]\s+/i, '')
 let loginAs = '';
 function viewLogin() {
   const big = (k, ico, t, sub) => `<button class="big who${loginAs === k ? ' on' : ''}" data-loginas="${k}" type="button" aria-expanded="${loginAs === k}"><span class="ico" aria-hidden="true">${ico}</span><span><b>${t}</b><small>${sub}</small></span></button>`;
-  return `<div class="card"><h1>Benvenuti in ProntoNonni</h1><div class="avcard benv"><video src="benvenuto.mp4" poster="benvenuto.jpg" controls playsinline preload="metadata" style="width:100%;border-radius:18px;background:#000;aspect-ratio:16/9;object-fit:contain"></video>
+  return `<div class="card"><h1>Benvenuti in ProntoNonni</h1><div class="avcard benv"><video src="/app/benvenuto.mp4" poster="/app/benvenuto.jpg" controls playsinline preload="metadata" style="width:100%;border-radius:18px;background:#000;aspect-ratio:16/9;object-fit:contain"></video>
   <b style="font-size:20px;margin-top:8px">Servono due telefoni</b><p class="avsay" style="margin:2px 0 10px">Uno per la nonna, uno per la famiglia. Premi ▶ e Margot ti spiega come si inizia.</p></div>
   <p class="sub">Chi sta usando questo telefono?</p>
   <div class="whogrid">${big('nonni', '👵', 'Nonni', 'Entro con il codice della famiglia')}${big('famiglia', '👨‍👩‍👧', 'Famiglia', 'Figli, nipoti e chi aiuta')}</div>
@@ -386,7 +386,7 @@ function lgSection(sub) {
   ${lgOpen ? `<p class="sub" style="margin-top:12px">${sub}</p>${aiBox('lg')}` : ''}`;
 }
 // l'assistente con una faccia: in cima alla schermata dei nonni; tocca la faccia e parla, lei risponde a voce muovendo la bocca
-const AVATAR = `<img class="avatar photo" data-mic="ai" src="margot.jpg" alt="" role="button" aria-label="Tocca e parla con l'assistente" draggable="false">`;
+const AVATAR = `<img class="avatar photo" data-mic="ai" src="/app/margot.jpg" alt="" role="button" aria-label="Tocca e parla con l'assistente" draggable="false">`;
 function avatarCard() {
   return `<section class="avcard">${AVATAR}<p class="avsay">${SR ? 'Tocca la faccia o il microfono e parla: ti rispondo a voce.' : 'Scrivimi qui sotto: ti rispondo.'}</p>${aiBox('ai')}</section>`;
 }
